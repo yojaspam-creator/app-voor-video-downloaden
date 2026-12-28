@@ -11,8 +11,8 @@ import java.util.concurrent.ConcurrentLinkedQueue
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
@@ -141,13 +141,13 @@ class EngineOnDeviceTest {
         val queue = (context.applicationContext as FidyoApp).container.queue
         val title = "FIDYO dienst ${System.currentTimeMillis()}"
         val info = MediaInfo(title, null, 6, null, false, listOf(720))
-        withContext(Dispatchers.Main) {
+        val id = withContext(Dispatchers.Main) {
             queue.enqueue("$server/clip.mp4", Platform.YOUTUBE, info, DownloadOptions())
         }
         val notifications = context.getSystemService(NotificationManager::class.java)
         withTimeout(60_000) { while (notifications.activeNotifications.none { it.isOngoing }) delay(200) }
         val result = withTimeout(600_000) {
-            queue.downloads.mapNotNull { list -> list.firstOrNull { it.title == title && !it.isActive } }.first()
+            queue.observe(id).filterNotNull().first { !it.isActive }
         }
         assertEquals("fout: ${result.error}", DownloadStatus.DONE, result.status)
         assertTrue(library.exists(Uri.parse(result.fileUri)))

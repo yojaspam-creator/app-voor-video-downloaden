@@ -23,6 +23,6 @@ enum class AudioBitrate(val kbps: Int) {
 
 data class DownloadOptions(
     val format: MediaFormat = MediaFormat.MP4,
-    val videoQuality: VideoQuality = VideoQuality.P1080,
-    val audioBitrate: AudioBitrate = AudioBitrate.KBPS_192,
+    val videoQuality: VideoQuality = VideoQuality.BEST,
+    val audioBitrate: AudioBitrate = AudioBitrate.KBPS_320,
 )

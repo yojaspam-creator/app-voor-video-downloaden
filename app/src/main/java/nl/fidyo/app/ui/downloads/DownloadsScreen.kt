@@ -1,9 +1,5 @@
 package nl.fidyo.app.ui.downloads
 
-import android.content.ActivityNotFoundException
-import android.content.Context
-import android.content.Intent
-import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -70,16 +66,6 @@ import nl.fidyo.app.ui.messageRes
 import nl.fidyo.app.ui.optionsText
 import nl.fidyo.app.ui.theme.FidyoType
 
-data class DownloadActions(
-    val open: (DownloadEntity) -> Unit = {},
-    val share: (DownloadEntity) -> Unit = {},
-    val cancel: (DownloadEntity) -> Unit = {},
-    val retry: (DownloadEntity) -> Unit = {},
-    val update: (DownloadEntity) -> Unit = {},
-    val delete: (DownloadEntity) -> Unit = {},
-    val new: () -> Unit = {},
-)
-
 @Composable
 fun DownloadsRoute(viewModel: DownloadsViewModel, padding: PaddingValues, onMessage: (Int) -> Unit, onNew: () -> Unit) {
     val downloads by viewModel.downloads.collectAsStateWithLifecycle()
@@ -94,15 +80,9 @@ fun DownloadsRoute(viewModel: DownloadsViewModel, padding: PaddingValues, onMess
             active = active,
             updating = updating,
             padding = padding,
-            actions = DownloadActions(
-                open = { item -> viewModel.withFile(item, onMessage) { context.openFile(it, item, onMessage) } },
-                share = { item -> viewModel.withFile(item, onMessage) { context.shareFile(it, item) } },
-                cancel = { viewModel.cancel(it) },
-                retry = { viewModel.retry(it) },
-                update = { viewModel.updateAndRetry(it, onMessage) },
+            actions = viewModel.actions(context, onMessage, onNew).copy(
                 // Zonder bestand valt er niets te kiezen.
                 delete = { if (it.fileUri == null) viewModel.remove(it, false, onMessage) else toDelete = it },
-                new = onNew,
             ),
         )
     }
@@ -377,22 +357,3 @@ private fun CardAction(
     contentPadding = PaddingValues(horizontal = 10.dp),
     style = FidyoType.cardTitle,
 )
-
-private fun Context.openFile(uri: Uri, download: DownloadEntity, onMessage: (Int) -> Unit) {
-    val intent = Intent(Intent.ACTION_VIEW)
-        .setDataAndType(uri, download.format.mimeType)
-        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-    try {
-        startActivity(intent)
-    } catch (_: ActivityNotFoundException) {
-        onMessage(R.string.no_app)
-    }
-}
-
-private fun Context.shareFile(uri: Uri, download: DownloadEntity) {
-    val intent = Intent(Intent.ACTION_SEND)
-        .setType(download.format.mimeType)
-        .putExtra(Intent.EXTRA_STREAM, uri)
-        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-    startActivity(Intent.createChooser(intent, download.title))
-}

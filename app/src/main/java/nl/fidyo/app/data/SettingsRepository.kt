@@ -13,10 +13,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
-import nl.fidyo.app.core.AudioBitrate
 import nl.fidyo.app.core.DownloadOptions
-import nl.fidyo.app.core.MediaFormat
-import nl.fidyo.app.core.VideoQuality
 
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
 
@@ -39,9 +36,9 @@ class SettingsRepository(context: Context) {
     val settings: Flow<Settings> = store.data.map { data ->
         Settings(
             defaults = DownloadOptions(
-                format = data.enum(FORMAT, MediaFormat.MP4),
-                videoQuality = data.enum(VIDEO_QUALITY, VideoQuality.P1080),
-                audioBitrate = data.enum(AUDIO_BITRATE, AudioBitrate.KBPS_192),
+                format = data.enum(FORMAT, standard.format),
+                videoQuality = data.enum(VIDEO_QUALITY, standard.videoQuality),
+                audioBitrate = data.enum(AUDIO_BITRATE, standard.audioBitrate),
             ),
             allowMobileData = data[MOBILE_DATA] ?: true,
             theme = data.enum(THEME, ThemeMode.SYSTEM),
@@ -70,9 +67,12 @@ class SettingsRepository(context: Context) {
         enumValues<T>().firstOrNull { it.name == this[key] } ?: default
 
     private companion object {
+        val standard = DownloadOptions()
         val FORMAT = stringPreferencesKey("formaat")
-        val VIDEO_QUALITY = stringPreferencesKey("videokwaliteit")
-        val AUDIO_BITRATE = stringPreferencesKey("audiobitrate")
+        // Tot en met 0.2.0 werd 1080p en 192 kbps ook bewaard als je alleen het formaat aanpaste.
+        // Met nieuwe namen begint iedereen op de beste kwaliteit.
+        val VIDEO_QUALITY = stringPreferencesKey("voorkeur_videokwaliteit")
+        val AUDIO_BITRATE = stringPreferencesKey("voorkeur_audiobitrate")
         val MOBILE_DATA = booleanPreferencesKey("mobiel_netwerk")
         val THEME = stringPreferencesKey("thema")
         val DYNAMIC_COLOR = booleanPreferencesKey("dynamische_kleuren")

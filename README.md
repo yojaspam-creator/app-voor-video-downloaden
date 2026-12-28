@@ -6,7 +6,7 @@ Alles draait op de telefoon zelf: geen server, account, advertenties of tracking
 <p>
   <img src="docs/schermen/1-start.png" width="19%" alt="Startscherm met linkveld">
   <img src="docs/schermen/2-video.png" width="19%" alt="Gevonden video met formaat en kwaliteit">
-  <img src="docs/schermen/3-fout.png" width="19%" alt="Uitleg als ophalen mislukt">
+  <img src="docs/schermen/3-status.png" width="19%" alt="Voortgang van de download die je net startte">
   <img src="docs/schermen/4-downloads.png" width="19%" alt="Voortgang, wachtrij en geschiedenis">
   <img src="docs/schermen/5-instellingen.png" width="19%" alt="Instellingen in het donkere thema">
 </p>
@@ -45,7 +45,8 @@ python3 tools/testserver.py MAP
 | `data` | Geschiedenis, instellingen en opslag in Download/FIDYO |
 | `ui` | Schermen; kleuren en letters staan in `ui/theme`, herbruikbare onderdelen in `ui/components` |
 
-Het uiterlijk volgt de [ontwerpgids](docs/ontwerpgids.md).
+Het uiterlijk volgt de [ontwerpgids](docs/ontwerpgids.md). De pagina Instellingen en de status na het
+starten van een download zijn daarna aangepast en wijken bewust af.
 
 ## Ondertekenen
 

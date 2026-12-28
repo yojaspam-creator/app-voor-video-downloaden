@@ -10,7 +10,6 @@ import androidx.activity.viewModels
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -83,6 +82,12 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /** Nieuw begint altijd leeg; een lopende download blijft te volgen bij Downloads. */
+    private fun open(chosen: Tab) {
+        if (chosen == Tab.HOME) home.startNew()
+        tab = chosen
+    }
+
     @Composable
     private fun Content() {
         val preferences by container.settings.settings.collectAsStateWithLifecycle(Settings())
@@ -102,24 +107,11 @@ class MainActivity : ComponentActivity() {
                 scope.launch { snackbar.showSnackbar(resources.getString(text)) }
             }
             BackHandler(enabled = tab != Tab.HOME) { tab = Tab.HOME }
-            FidyoScaffold(tab, onTab = { tab = it }, snackbar = snackbar) { padding ->
+            FidyoScaffold(tab, onTab = ::open, snackbar = snackbar) { padding ->
                 Crossfade(tab, animationSpec = tween(180), label = "scherm") { shown ->
                     when (shown) {
-                        Tab.HOME -> HomeRoute(
-                            home,
-                            padding,
-                            onMessage = ::message,
-                            onQueued = {
-                                scope.launch {
-                                    val result = snackbar.showSnackbar(
-                                        resources.getString(R.string.added_to_queue),
-                                        resources.getString(R.string.view),
-                                    )
-                                    if (result == SnackbarResult.ActionPerformed) tab = Tab.DOWNLOADS
-                                }
-                            },
-                        )
-                        Tab.DOWNLOADS -> DownloadsRoute(downloads, padding, ::message, onNew = { tab = Tab.HOME })
+                        Tab.HOME -> HomeRoute(home, downloads, padding, ::message)
+                        Tab.DOWNLOADS -> DownloadsRoute(downloads, padding, ::message, onNew = { open(Tab.HOME) })
                         Tab.SETTINGS -> SettingsRoute(settings, padding, ::message)
                     }
                 }

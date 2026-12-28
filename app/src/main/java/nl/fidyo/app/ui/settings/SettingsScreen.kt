@@ -1,41 +1,28 @@
 package nl.fidyo.app.ui.settings
 
 import android.os.Build
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import nl.fidyo.app.BuildConfig
@@ -47,15 +34,11 @@ import nl.fidyo.app.core.VideoQuality
 import nl.fidyo.app.data.Settings
 import nl.fidyo.app.data.ThemeMode
 import nl.fidyo.app.ui.components.ButtonKind
-import nl.fidyo.app.ui.components.ChoiceGroup
 import nl.fidyo.app.ui.components.FidyoButton
-import nl.fidyo.app.ui.components.FidyoCard
 import nl.fidyo.app.ui.components.MaxContentWidth
 import nl.fidyo.app.ui.components.PagePadding
 import nl.fidyo.app.ui.components.ProgressTrack
 import nl.fidyo.app.ui.components.ScreenHeader
-import nl.fidyo.app.ui.components.focusRing
-import nl.fidyo.app.ui.iconRes
 import nl.fidyo.app.ui.labelRes
 import nl.fidyo.app.ui.qualityText
 import nl.fidyo.app.ui.theme.FidyoType
@@ -96,52 +79,148 @@ fun SettingsScreen(
     padding: PaddingValues,
     actions: SettingsActions,
 ) {
-    Column(Modifier.fillMaxSize().padding(padding), horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(
+        Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
         ScreenHeader(stringResource(R.string.tab_settings), Modifier.widthIn(max = MaxContentWidth))
         Column(
-            Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(start = PagePadding, end = PagePadding, top = 4.dp, bottom = 24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
+            Modifier.widthIn(max = MaxContentWidth).padding(horizontal = PagePadding),
+            verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
-            Column(Modifier.widthIn(max = MaxContentWidth), verticalArrangement = Arrangement.spacedBy(30.dp)) {
-                Defaults(settings.defaults, actions.defaults)
-                Section(R.string.settings_network, R.drawable.ic_network) {
-                    ToggleCard(
-                        title = R.string.settings_mobile_data,
-                        hint = if (settings.allowMobileData) R.string.mobile_data_on else R.string.mobile_data_off,
-                        checked = settings.allowMobileData,
-                        onChange = actions.mobileData,
-                    )
-                }
-                Section(R.string.settings_appearance, R.drawable.ic_appearance) {
-                    ChoiceGroup(
-                        label = stringResource(R.string.settings_theme),
-                        options = ThemeMode.entries,
-                        selected = settings.theme,
-                        optionText = { stringResource(it.labelRes) },
-                        onSelect = actions.theme,
-                    )
-                    val available = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-                    val on = available && settings.dynamicColor
-                    ToggleCard(
-                        title = R.string.settings_dynamic_color,
-                        hint = if (on) R.string.dynamic_color_on else R.string.dynamic_color_off,
-                        checked = on,
-                        enabled = available,
-                        onChange = actions.dynamicColor,
-                    )
-                }
-                Section(R.string.settings_downloader, R.drawable.ic_update) {
-                    UpdateCard(settings.ytDlpVersion, updating, updateFailed, actions.update)
-                }
-                Section(R.string.settings_about, R.drawable.ic_info) {
-                    About(stringResource(R.string.about_intro))
-                    About(stringResource(R.string.about_text, BuildConfig.VERSION_NAME))
-                }
-            }
+            Downloading(settings, actions)
+            Appearance(settings, actions)
+            About(settings.ytDlpVersion, updating, updateFailed, actions.update)
+            Footer()
         }
+    }
+}
+
+@Composable
+private fun Downloading(settings: Settings, actions: SettingsActions) {
+    val resources = LocalResources.current
+    val defaults = settings.defaults
+    SettingGroup(R.string.settings_defaults) {
+        ChoiceRow(
+            R.drawable.ic_format,
+            R.string.format,
+            MediaFormat.entries,
+            defaults.format,
+            text = { stringResource(it.labelRes) },
+            explanation = { null },
+            onSelect = { actions.defaults(defaults.copy(format = it)) },
+        )
+        RowDivider()
+        ChoiceRow(
+            R.drawable.ic_video,
+            R.string.settings_video_quality,
+            VideoQuality.entries,
+            defaults.videoQuality,
+            text = { resources.qualityText(it) },
+            explanation = { it.explanationRes },
+            onSelect = { actions.defaults(defaults.copy(videoQuality = it)) },
+        )
+        RowDivider()
+        ChoiceRow(
+            R.drawable.ic_audio,
+            R.string.settings_audio_quality,
+            AudioBitrate.entries.reversed(),
+            defaults.audioBitrate,
+            text = { stringResource(R.string.bitrate_kbps, it.kbps) },
+            explanation = { it.explanationRes },
+            onSelect = { actions.defaults(defaults.copy(audioBitrate = it)) },
+        )
+        RowDivider()
+        SwitchRow(
+            R.drawable.ic_network,
+            R.string.settings_mobile_data,
+            if (settings.allowMobileData) R.string.mobile_data_on else R.string.mobile_data_off,
+            settings.allowMobileData,
+            actions.mobileData,
+        )
+    }
+}
+
+@Composable
+private fun Appearance(settings: Settings, actions: SettingsActions) {
+    SettingGroup(R.string.settings_appearance) {
+        ChoiceRow(
+            R.drawable.ic_appearance,
+            R.string.settings_theme,
+            ThemeMode.entries,
+            settings.theme,
+            text = { stringResource(it.labelRes) },
+            explanation = { if (it == ThemeMode.SYSTEM) R.string.theme_system_hint else null },
+            onSelect = actions.theme,
+        )
+        // Oudere Android-versies kennen deze kleuren niet.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            RowDivider()
+            SwitchRow(
+                R.drawable.ic_colors,
+                R.string.settings_dynamic_color,
+                if (settings.dynamicColor) R.string.dynamic_color_on else R.string.dynamic_color_off,
+                settings.dynamicColor,
+                actions.dynamicColor,
+            )
+        }
+    }
+}
+
+@Composable
+private fun About(version: String?, updating: Boolean, failed: Boolean, onUpdate: () -> Unit) {
+    SettingGroup(R.string.settings_about) {
+        val showError = failed && !updating
+        SettingRow(
+            R.drawable.ic_update,
+            stringResource(R.string.settings_downloader),
+            when {
+                updating -> stringResource(R.string.ytdlp_updating)
+                showError -> stringResource(R.string.update_failed)
+                version == null -> stringResource(R.string.ytdlp_hint)
+                else -> stringResource(R.string.ytdlp_version, version)
+            },
+            detailModifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            detailColor = with(MaterialTheme.colorScheme) { if (showError) error else onSurfaceVariant },
+        ) {
+            FidyoButton(
+                stringResource(if (showError) R.string.update_retry else R.string.update_action),
+                onUpdate,
+                kind = ButtonKind.TONAL,
+                enabled = !updating,
+                minHeight = 40.dp,
+                radius = 13.dp,
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                style = FidyoType.smallButton,
+            )
+        }
+        if (updating) {
+            ProgressTrack(null, Modifier.padding(start = 62.dp, end = 14.dp, bottom = 14.dp), height = 5.dp)
+        }
+        RowDivider()
+        SettingRow(
+            R.drawable.ic_info,
+            stringResource(R.string.about_version, BuildConfig.VERSION_NAME),
+            stringResource(R.string.about_intro),
+        )
+    }
+}
+
+@Composable
+private fun Footer() {
+    val color = MaterialTheme.colorScheme.onSurfaceVariant
+    Column(
+        Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Text(stringResource(R.string.designed_by), style = FidyoType.label, color = color)
+        Text(
+            stringResource(R.string.about_licences),
+            style = FidyoType.label.copy(fontWeight = FontWeight.W500),
+            color = color,
+            textAlign = TextAlign.Center,
+        )
     }
 }
 
@@ -152,138 +231,17 @@ private val ThemeMode.labelRes: Int
         ThemeMode.DARK -> R.string.theme_dark
     }
 
-@Composable
-private fun Defaults(defaults: DownloadOptions, onChange: (DownloadOptions) -> Unit) {
-    val resources = LocalResources.current
-    Section(R.string.settings_defaults, R.drawable.ic_settings) {
-        ChoiceGroup(
-            label = stringResource(R.string.format),
-            options = MediaFormat.entries,
-            selected = defaults.format,
-            optionText = { stringResource(it.labelRes) },
-            optionIcon = { it.iconRes },
-            onSelect = { onChange(defaults.copy(format = it)) },
-        )
-        ChoiceGroup(
-            label = stringResource(R.string.settings_video_quality),
-            options = VideoQuality.entries,
-            selected = defaults.videoQuality,
-            optionText = { resources.qualityText(it) },
-            onSelect = { onChange(defaults.copy(videoQuality = it)) },
-        )
-        ChoiceGroup(
-            label = stringResource(R.string.settings_audio_quality),
-            options = AudioBitrate.entries,
-            selected = defaults.audioBitrate,
-            optionText = { stringResource(R.string.bitrate_kbps, it.kbps) },
-            onSelect = { onChange(defaults.copy(audioBitrate = it)) },
-        )
+private val VideoQuality.explanationRes: Int
+    get() = when (this) {
+        VideoQuality.BEST -> R.string.video_best_hint
+        VideoQuality.P1080 -> R.string.video_1080_hint
+        VideoQuality.P720 -> R.string.video_720_hint
+        VideoQuality.P480 -> R.string.smallest_file
     }
-}
 
-@Composable
-private fun Section(title: Int, icon: Int, content: @Composable ColumnScope.() -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(11.dp)) {
-            Icon(
-                painterResource(icon),
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(21.dp),
-            )
-            Text(
-                stringResource(title),
-                style = FidyoType.settingsSection,
-                color = MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier.semantics { heading() },
-            )
-        }
-        content()
+private val AudioBitrate.explanationRes: Int
+    get() = when (this) {
+        AudioBitrate.KBPS_320 -> R.string.audio_320_hint
+        AudioBitrate.KBPS_192 -> R.string.audio_192_hint
+        AudioBitrate.KBPS_128 -> R.string.smallest_file
     }
-}
-
-/** De hele rij is één schakelaar, ook voor een schermlezer. */
-@Composable
-private fun ToggleCard(title: Int, hint: Int, checked: Boolean, onChange: (Boolean) -> Unit, enabled: Boolean = true) {
-    val colors = MaterialTheme.colorScheme
-    val interactions = remember { MutableInteractionSource() }
-    FidyoCard(Modifier.focusRing(interactions, 21.dp)) {
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .toggleable(checked, interactions, ripple(), enabled, Role.Switch, onChange)
-                .heightIn(min = 89.dp)
-                .padding(horizontal = 16.dp, vertical = 14.dp),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(stringResource(title), style = FidyoType.cardTitle, color = colors.onSurface)
-                Text(stringResource(hint), style = FidyoType.detail, color = colors.onSurfaceVariant)
-            }
-            Switch(
-                checked = checked,
-                onCheckedChange = null,
-                enabled = enabled,
-                thumbContent = if (!checked) null else {
-                    { Icon(painterResource(R.drawable.ic_check), null, Modifier.size(16.dp)) }
-                },
-                colors = SwitchDefaults.colors(
-                    checkedIconColor = colors.primary,
-                    uncheckedThumbColor = colors.onSurfaceVariant,
-                    uncheckedTrackColor = colors.surfaceVariant,
-                    uncheckedBorderColor = colors.outline,
-                ),
-            )
-        }
-    }
-}
-
-@Composable
-private fun UpdateCard(version: String?, updating: Boolean, failed: Boolean, onUpdate: () -> Unit) {
-    val colors = MaterialTheme.colorScheme
-    FidyoCard {
-        Column(Modifier.padding(16.dp)) {
-            FlowRow(
-                Modifier.fillMaxWidth().semantics(mergeDescendants = true) {},
-                horizontalArrangement = Arrangement.SpaceBetween,
-                itemVerticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(stringResource(R.string.ytdlp_version), style = FidyoType.cardTitle, color = colors.onSurface)
-                Text(
-                    version ?: stringResource(R.string.ytdlp_version_unknown),
-                    style = FidyoType.detail,
-                    color = colors.onSurfaceVariant,
-                )
-            }
-            Text(
-                stringResource(if (failed && !updating) R.string.update_failed else R.string.ytdlp_hint),
-                style = FidyoType.detail,
-                color = if (failed && !updating) colors.error else colors.onSurfaceVariant,
-                modifier = Modifier.padding(top = 8.dp, bottom = 22.dp)
-                    .semantics { liveRegion = LiveRegionMode.Polite },
-            )
-            if (updating) ProgressTrack(null, Modifier.padding(bottom = 14.dp), height = 6.dp)
-            FidyoButton(
-                stringResource(
-                    when {
-                        updating -> R.string.ytdlp_updating
-                        failed -> R.string.retry
-                        else -> R.string.ytdlp_update
-                    },
-                ),
-                onUpdate,
-                Modifier.fillMaxWidth(),
-                kind = ButtonKind.TONAL,
-                icon = R.drawable.ic_update,
-                enabled = !updating,
-                minHeight = 50.dp,
-                style = FidyoType.cardTitle,
-            )
-        }
-    }
-}
-
-@Composable
-private fun About(text: String) =
-    Text(text, style = FidyoType.detail, color = MaterialTheme.colorScheme.onSurfaceVariant)

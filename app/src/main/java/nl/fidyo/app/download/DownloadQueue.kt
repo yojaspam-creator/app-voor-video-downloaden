@@ -63,8 +63,12 @@ class DownloadQueue(
         }
     }
 
-    suspend fun enqueue(url: String, platform: Platform, info: MediaInfo, options: DownloadOptions) {
-        dao.insert(
+    /** Geeft null zodra de download uit de lijst is verwijderd. */
+    fun observe(id: Long): Flow<DownloadEntity?> = dao.observe(id)
+
+    /** Geeft het id van de nieuwe download terug. */
+    suspend fun enqueue(url: String, platform: Platform, info: MediaInfo, options: DownloadOptions): Long {
+        val id = dao.insert(
             DownloadEntity(
                 url = url,
                 platform = platform,
@@ -79,6 +83,7 @@ class DownloadQueue(
             ),
         )
         startService()
+        return id
     }
 
     /** Hervat downloads die nog wachtten toen de app werd afgesloten. */

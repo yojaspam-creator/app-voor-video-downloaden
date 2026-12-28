@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -11,6 +12,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import nl.fidyo.app.AppContainer
 import nl.fidyo.app.core.DownloadOptions
@@ -20,6 +22,8 @@ import nl.fidyo.app.core.LinkParser
 import nl.fidyo.app.core.LinkResult
 import nl.fidyo.app.core.MediaInfo
 import nl.fidyo.app.core.Platform
+import nl.fidyo.app.data.DownloadEntity
+import nl.fidyo.app.engine.MediaEngine
 import nl.fidyo.app.engine.UpdateResult
 import nl.fidyo.app.ui.messageRes
 
@@ -28,6 +32,9 @@ sealed interface Preview {
     data class Loading(val updating: Boolean) : Preview
     data class Ready(val url: String, val platform: Platform, val info: MediaInfo) : Preview
     data class Failed(val error: FidyoError) : Preview
+
+    /** De gekozen video wordt gedownload. [download] ontbreekt tot hij in de wachtrij staat. */
+    data class Started(val info: MediaInfo, val download: DownloadEntity? = null) : Preview
 }
 
 data class HomeState(
@@ -36,7 +43,10 @@ data class HomeState(
     val options: DownloadOptions = DownloadOptions(),
 )
 
-class HomeViewModel(private val container: AppContainer) : ViewModel() {
+class HomeViewModel(
+    private val container: AppContainer,
+    private val engine: MediaEngine = container.engine,
+) : ViewModel() {
     private val _state = MutableStateFlow(HomeState())
     val state: StateFlow<HomeState> = _state.asStateFlow()
     val updating = container.updater.updating
@@ -85,7 +95,7 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
                 if (!container.network.isOnline) throw FidyoException(FidyoError.NO_INTERNET)
                 waitForUpdate()
                 show(Preview.Loading(updating = false))
-                val info = container.engine.fetchInfo(link.url)
+                val info = engine.fetchInfo(link.url)
                 if (info.isLive) throw FidyoException(FidyoError.LIVE_STREAM)
                 val defaults = container.settings.settings.first().defaults
                 _state.update {
@@ -115,10 +125,24 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
         val current = _state.value
         val ready = current.preview as? Preview.Ready ?: return
         if (container.library.needsStoragePermission) return show(Preview.Failed(FidyoError.STORAGE_PERMISSION))
-        _state.value = HomeState()
-        viewModelScope.launch {
-            container.queue.enqueue(ready.url, ready.platform, ready.info, current.options)
+        loading?.cancel()
+        _state.update { it.copy(text = "", preview = Preview.Started(ready.info)) }
+        loading = viewModelScope.launch {
+            // Wie snel een nieuwe link opent, stopt alleen het volgen; de download gaat door.
+            val id = withContext(NonCancellable) {
+                container.queue.enqueue(ready.url, ready.platform, ready.info, current.options)
+            }
+            container.queue.observe(id).collect { download ->
+                if (download == null) startNew() else show(Preview.Started(ready.info, download))
+            }
         }
+    }
+
+    /** Terug naar een leeg scherm; de gestarte download blijft te volgen bij Downloads. */
+    fun startNew() {
+        if (_state.value.preview !is Preview.Started) return
+        loading?.cancel()
+        _state.value = HomeState()
     }
 
     fun updateAndRetry(onMessage: (Int) -> Unit) {

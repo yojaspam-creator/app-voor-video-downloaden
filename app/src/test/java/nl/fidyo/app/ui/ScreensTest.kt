@@ -78,7 +78,7 @@ class ScreensTest {
 
     private val link = "https://youtu.be/jNQXAC9IVRw"
     private val landscape =
-        MediaInfo("Wandelen in de Dolomieten", "Mila de Vries", 522, "x", false, listOf(1080, 720, 480))
+        MediaInfo("Wandelen in de Dolomieten", "Mila de Vries", 522, "x", false, listOf(2160, 1080, 720, 480))
     private val portrait = MediaInfo(
         "Met een luchtballon boven de bergen bij zonsopkomst in het hart van Cappadocië",
         "Noor op reis", 86, "x", false, listOf(1080, 720, 480), isPortrait = true,
@@ -119,6 +119,21 @@ class ScreensTest {
 
     private fun showHome(state: HomeState, actions: HomeActions = HomeActions()) =
         show(Tab.HOME) { HomeScreen(state, false, it, actions) }
+
+    /** Zonder scrollen en niet half achter de navigatiebalk. */
+    private fun assertFullyVisible(text: String) {
+        val node = compose.onNodeWithText(text).fetchSemanticsNode()
+        assertEquals(node.size.height.toFloat(), node.boundsInRoot.height, 1f)
+    }
+
+    private fun showStarted(
+        info: MediaInfo,
+        download: DownloadEntity?,
+        active: ActiveDownload? = null,
+        actions: DownloadActions = DownloadActions(),
+    ) = show(Tab.HOME) {
+        HomeScreen(HomeState(preview = Preview.Started(info, download)), false, it, HomeActions(), active, actions)
+    }
 
     private fun showDownloads(
         list: List<DownloadEntity>,
@@ -190,7 +205,8 @@ class ScreensTest {
         )
         compose.onNodeWithText("08:42").assertIsDisplayed()
         save("05-video")
-        compose.onNodeWithText("1080p").assertIsSelected()
+        assertFullyVisible("Downloaden")
+        compose.onNodeWithText("Beste").assertIsSelected()
         compose.onNodeWithText("720p").performClick()
         assertEquals(VideoQuality.P720, chosen?.videoQuality)
         compose.onNodeWithText("Audio (MP3)").performClick()
@@ -201,11 +217,105 @@ class ScreensTest {
 
     @Test
     fun `staande video als mp3`() {
-        val options = DownloadOptions(MediaFormat.MP3, audioBitrate = AudioBitrate.KBPS_320)
-        showHome(HomeState(link, Preview.Ready("u", Platform.TIKTOK, portrait), options))
+        showHome(HomeState(link, Preview.Ready("u", Platform.TIKTOK, portrait), DownloadOptions(MediaFormat.MP3)))
         compose.onNodeWithText("320 kbps").assertIsSelected()
         compose.onNodeWithText("1080p").assertDoesNotExist()
         save("06-audio")
+    }
+
+    @Test
+    fun `voortgang staat direct bij de gestarte video`() {
+        val chosen = mutableListOf<String>()
+        showStarted(
+            landscape,
+            entity(4, landscape.title, DownloadStatus.RUNNING, MediaFormat.MP4),
+            ActiveDownload(4, "x", DownloadProgress(Stage.VIDEO, 0.45f, 2_500_000, 12)),
+            DownloadActions(cancel = { chosen += "annuleer ${it.id}" }, new = { chosen += "nieuw" }),
+        )
+        for (text in listOf("Video downloaden", "45%", "2,5 MB/s", "Nog 0:12")) {
+            compose.onNodeWithText(text).assertIsDisplayed()
+        }
+        save("20-status-bezig")
+        compose.onNodeWithText("Annuleren").performClick()
+        compose.onNodeWithText("Nieuwe download").performClick()
+        assertEquals(listOf("annuleer 4", "nieuw"), chosen)
+    }
+
+    @Test
+    fun `net gestart en nog zonder voortgang`() {
+        showStarted(portrait, download = null)
+        compose.onNodeWithText("Voorbereiden…").assertIsDisplayed()
+        compose.onNodeWithText("Annuleren").assertIsNotEnabled()
+        save("21-status-voorbereiden")
+    }
+
+    @Test
+    fun `de laatste stand blijft staan tot de download klaar is`() {
+        val saving = ActiveDownload(4, "x", DownloadProgress(Stage.SAVING))
+        var active by mutableStateOf<ActiveDownload?>(saving)
+        show(Tab.HOME) {
+            val download = entity(4, landscape.title, DownloadStatus.RUNNING, MediaFormat.MP4)
+            HomeScreen(HomeState(preview = Preview.Started(landscape, download)), false, it, HomeActions(), active)
+        }
+        compose.onNodeWithText("Opslaan…").assertIsDisplayed()
+        active = null
+        compose.onNodeWithText("Opslaan…").assertIsDisplayed()
+    }
+
+    @Test
+    fun `wachten op een andere download`() {
+        val queued = entity(5, landscape.title, DownloadStatus.QUEUED, MediaFormat.MP4)
+        showStarted(landscape, queued, ActiveDownload(4, "x", DownloadProgress(Stage.VIDEO, 0.45f)))
+        compose.onNodeWithText("In wachtrij").assertIsDisplayed()
+        compose.onNodeWithText("45%").assertDoesNotExist()
+        save("22-status-wachtrij")
+    }
+
+    @Test
+    fun `klaar met openen en delen`() {
+        val chosen = mutableListOf<String>()
+        showStarted(
+            landscape,
+            entity(4, landscape.title, DownloadStatus.DONE, MediaFormat.MP4),
+            actions = DownloadActions(open = { chosen += "open" }, share = { chosen += "deel" }),
+        )
+        compose.onNodeWithText("Download/FIDYO/Video · 24,6 MB").assertIsDisplayed()
+        save("23-status-klaar")
+        compose.onNodeWithText("Openen").performClick()
+        compose.onNodeWithText("Delen").performClick()
+        assertEquals(listOf("open", "deel"), chosen)
+    }
+
+    @Test
+    fun `mislukt en geannuleerd kunnen direct opnieuw`() {
+        var retried = 0
+        var status by mutableStateOf(DownloadStatus.FAILED)
+        show(Tab.HOME) {
+            val download = entity(4, landscape.title, status, MediaFormat.MP4, FidyoError.NO_INTERNET)
+            HomeScreen(
+                HomeState(preview = Preview.Started(landscape, download)), false, it, HomeActions(),
+                downloadActions = DownloadActions(retry = { retried++ }),
+            )
+        }
+        compose.onNodeWithText("Downloaden mislukt").assertIsDisplayed()
+        save("24-status-mislukt")
+        compose.onNodeWithText("Opnieuw proberen").performScrollTo().performClick()
+        status = DownloadStatus.CANCELLED
+        compose.onNodeWithText("Geannuleerd").assertIsDisplayed()
+        save("25-status-geannuleerd")
+        compose.onNodeWithText("Opnieuw proberen").performClick()
+        assertEquals(2, retried)
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h640dp-xxhdpi")
+    fun `status past zonder scrollen op een klein scherm`() {
+        val download = entity(4, landscape.title, DownloadStatus.RUNNING, MediaFormat.MP4)
+        val longTitle = landscape.copy(title = portrait.title.repeat(3))
+        showStarted(longTitle, download, ActiveDownload(4, "x", DownloadProgress(Stage.VIDEO, 0.45f, 2_500_000, 12)))
+        compose.onNodeWithText("45%").assertIsDisplayed()
+        compose.onNodeWithText("Nog 0:12").assertIsDisplayed()
+        save("26-status-klein-scherm")
     }
 
     @Test
@@ -289,19 +399,40 @@ class ScreensTest {
         val actions = SettingsActions(mobileData = { mobile = it }, update = { updates++ })
         show(Tab.SETTINGS) { SettingsScreen(Settings(ytDlpVersion = "2026.12.12"), false, false, it, actions) }
         save("12-instellingen-boven")
-        compose.onNodeWithText("Mobiel netwerk gebruiken").assertIsOn().performClick()
+        compose.onNodeWithText("Mobiel netwerk").assertIsOn().performClick()
         assertEquals(false, mobile)
-        compose.onNodeWithText("GPL-3.0", substring = true).performScrollTo()
-        save("13-instellingen-onder")
-        compose.onNodeWithText("yt-dlp bijwerken").performScrollTo().performClick()
+        compose.onNodeWithText("Bijwerken").performScrollTo().performClick()
         assertEquals(1, updates)
+        compose.onNodeWithText("GPL-3.0", substring = true).performScrollTo()
+        compose.onNodeWithText("Designed by Youssef Ja").assertIsDisplayed()
+        save("13-instellingen-onder")
+    }
+
+    @Test
+    fun `videokwaliteit kiezen in een venster`() {
+        var chosen: DownloadOptions? = null
+        show(Tab.SETTINGS) { SettingsScreen(Settings(), false, false, it, SettingsActions(defaults = { chosen = it })) }
+        compose.onNodeWithText("Videokwaliteit").performClick()
+        compose.onNodeWithText("Hoogste resolutie").assertIsDisplayed()
+        save("18-instellingen-keuze") { ShadowDialog.getLatestDialog().window!!.decorView }
+        compose.onNodeWithText("720p").performClick()
+        assertEquals(DownloadOptions(videoQuality = VideoQuality.P720), chosen)
+        compose.onNodeWithText("Kleinste bestand").assertDoesNotExist()
+    }
+
+    @Test
+    fun `instellingen bij grote letters`() {
+        RuntimeEnvironment.setFontScale(1.45f)
+        show(Tab.SETTINGS) { SettingsScreen(Settings(ytDlpVersion = "2026.12.12"), true, false, it, SettingsActions()) }
+        save("19-instellingen-grote-tekst")
+        compose.onNodeWithText("Bezig met bijwerken…").performScrollTo().assertIsDisplayed()
     }
 
     @Test
     fun `mislukte update blijft zichtbaar`() {
         show(Tab.SETTINGS) { SettingsScreen(Settings(), false, true, it, SettingsActions()) }
         compose.onNodeWithText("Bijwerken mislukt.", substring = true).performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("Opnieuw proberen").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Opnieuw").performScrollTo().assertIsDisplayed()
     }
 
     @Test

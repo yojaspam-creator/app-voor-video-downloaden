@@ -47,6 +47,9 @@ interface DownloadDao {
     fun observeAll(): Flow<List<DownloadEntity>>
 
     @Query("SELECT * FROM downloads WHERE id = :id")
+    fun observe(id: Long): Flow<DownloadEntity?>
+
+    @Query("SELECT * FROM downloads WHERE id = :id")
     suspend fun byId(id: Long): DownloadEntity?
 
     @Query("SELECT * FROM downloads WHERE status = 'QUEUED' ORDER BY createdAt, id LIMIT 1")

@@ -5,6 +5,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
@@ -71,6 +72,7 @@ import nl.fidyo.app.core.MediaFormat
 import nl.fidyo.app.core.MediaInfo
 import nl.fidyo.app.core.Platform
 import nl.fidyo.app.core.VideoQuality
+import nl.fidyo.app.download.ActiveDownload
 import nl.fidyo.app.ui.components.ButtonKind
 import nl.fidyo.app.ui.components.ChoiceGroup
 import nl.fidyo.app.ui.components.DownloadIllustration
@@ -81,6 +83,9 @@ import nl.fidyo.app.ui.components.PagePadding
 import nl.fidyo.app.ui.components.ProgressTrack
 import nl.fidyo.app.ui.components.Thumbnail
 import nl.fidyo.app.ui.components.appear
+import nl.fidyo.app.ui.downloads.DownloadActions
+import nl.fidyo.app.ui.downloads.DownloadsViewModel
+import nl.fidyo.app.ui.downloads.actions
 import nl.fidyo.app.ui.formatDuration
 import nl.fidyo.app.ui.iconRes
 import nl.fidyo.app.ui.labelRes
@@ -101,21 +106,22 @@ data class HomeActions(
 )
 
 @Composable
-fun HomeRoute(viewModel: HomeViewModel, padding: PaddingValues, onMessage: (Int) -> Unit, onQueued: () -> Unit) {
+fun HomeRoute(
+    viewModel: HomeViewModel,
+    downloads: DownloadsViewModel,
+    padding: PaddingValues,
+    onMessage: (Int) -> Unit,
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val updating by viewModel.updating.collectAsStateWithLifecycle()
+    val active by downloads.active.collectAsStateWithLifecycle()
     val context = LocalContext.current
-
-    fun download() {
-        val queued = state.preview is Preview.Ready
-        viewModel.download()
-        if (queued && viewModel.state.value.preview is Preview.Empty) onQueued()
-    }
 
     val permissions = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         // Zonder meldingen werkt downloaden ook; ontbrekende opslagtoestemming meldt de app zelf.
-        download()
+        viewModel.download()
     }
+    BackHandler(enabled = state.preview is Preview.Started, onBack = viewModel::startNew)
 
     HomeScreen(
         state = state,
@@ -129,14 +135,23 @@ fun HomeRoute(viewModel: HomeViewModel, padding: PaddingValues, onMessage: (Int)
             changeOptions = viewModel::setOptions,
             download = {
                 val missing = context.missingPermissions()
-                if (missing.isEmpty()) download() else permissions.launch(missing)
+                if (missing.isEmpty()) viewModel.download() else permissions.launch(missing)
             },
         ),
+        active = active,
+        downloadActions = downloads.actions(context, onMessage, onNew = viewModel::startNew),
     )
 }
 
 @Composable
-fun HomeScreen(state: HomeState, updating: Boolean, padding: PaddingValues, actions: HomeActions) {
+fun HomeScreen(
+    state: HomeState,
+    updating: Boolean,
+    padding: PaddingValues,
+    actions: HomeActions,
+    active: ActiveDownload? = null,
+    downloadActions: DownloadActions = DownloadActions(),
+) {
     val preview = state.preview
     val linkError = (preview as? Preview.Failed)?.error?.takeIf { it.isLinkError }
     val atStart = preview is Preview.Empty || linkError != null
@@ -169,6 +184,10 @@ fun HomeScreen(state: HomeState, updating: Boolean, padding: PaddingValues, acti
                 preview is Preview.Loading -> LoadingHeader(preview.updating, showIllustration)
                 preview is Preview.Failed -> Title(R.string.home_title, top = 45.dp, bottom = 27.dp, style = FidyoType.statusTitle)
                 else -> Spacer(Modifier.height(18.dp))
+            }
+            if (preview is Preview.Started) {
+                DownloadStatusView(preview, active, updating, largeText, downloadActions)
+                return@Column
             }
             LinkField(
                 text = state.text,
@@ -306,12 +325,13 @@ private fun StartActions(text: String, largeText: Boolean, onPaste: () -> Unit, 
 }
 
 @Composable
-private fun ErrorCard(
+internal fun ErrorCard(
     error: FidyoError,
     updating: Boolean,
     onRetry: () -> Unit,
     onUpdate: () -> Unit,
     modifier: Modifier = Modifier,
+    title: Int = R.string.loading_failed,
 ) {
     Surface(
         shape = RoundedCornerShape(24.dp),
@@ -332,7 +352,7 @@ private fun ErrorCard(
                     Icon(painterResource(R.drawable.ic_error), contentDescription = null, Modifier.size(24.dp))
                     val permission = error == FidyoError.STORAGE_PERMISSION
                     Text(
-                        stringResource(if (permission) R.string.permission_needed else R.string.loading_failed),
+                        stringResource(if (permission) R.string.permission_needed else title),
                         style = FidyoType.title,
                     )
                 }
@@ -389,6 +409,9 @@ private fun ReadyPreview(
                     stringResource(
                         when {
                             format == MediaFormat.MP3 -> R.string.quality_hint_audio
+                            // Boven 1080p levert YouTube geen H.264; niet elk toestel speelt dat af.
+                            options.videoQuality == VideoQuality.BEST && (preview.info.heights.firstOrNull() ?: 0) > 1080 ->
+                                R.string.quality_hint_above_1080
                             options.videoQuality == VideoQuality.BEST -> R.string.quality_hint_best
                             preview.platform == Platform.TIKTOK -> R.string.quality_hint_h264_tiktok
                             else -> R.string.quality_hint_h264
@@ -436,7 +459,7 @@ private fun QualityChoice(
 
 /** Liggende video's boven de titel, staande ernaast. */
 @Composable
-private fun VideoSummary(info: MediaInfo, format: MediaFormat, sideBySide: Boolean) {
+internal fun VideoSummary(info: MediaInfo, format: MediaFormat, sideBySide: Boolean, titleLines: Int = MAX_TITLE_LINES) {
     if (sideBySide) {
         Row(
             Modifier.fillMaxWidth().padding(bottom = 24.dp),
@@ -444,7 +467,7 @@ private fun VideoSummary(info: MediaInfo, format: MediaFormat, sideBySide: Boole
         ) {
             Cover(info, format, 18.dp, Modifier.size(width = 126.dp, height = 224.dp))
             Column(Modifier.weight(1f).padding(top = 5.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                VideoTexts(info, FidyoType.settingsSection)
+                VideoTexts(info, FidyoType.settingsSection, MAX_TITLE_LINES)
             }
         }
     } else {
@@ -455,19 +478,18 @@ private fun VideoSummary(info: MediaInfo, format: MediaFormat, sideBySide: Boole
         }
         Cover(info, format, 20.dp, size)
         Column(Modifier.padding(top = 10.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            VideoTexts(info, FidyoType.title)
+            VideoTexts(info, FidyoType.title, titleLines)
         }
     }
 }
 
 @Composable
-private fun VideoTexts(info: MediaInfo, titleStyle: TextStyle) {
-    // Bij TikTok en Instagram is de titel soms een heel bijschrift; Downloaden moet bereikbaar blijven.
+private fun VideoTexts(info: MediaInfo, titleStyle: TextStyle, titleLines: Int) {
     Text(
         info.title,
         style = titleStyle,
         color = MaterialTheme.colorScheme.onBackground,
-        maxLines = 7,
+        maxLines = titleLines,
         overflow = TextOverflow.Ellipsis,
     )
     if (info.uploader != null) {
@@ -502,6 +524,9 @@ private fun Cover(info: MediaInfo, format: MediaFormat, radius: Dp, modifier: Mo
 }
 
 private const val LARGE_TEXT = 1.3f
+
+/** Bij TikTok en Instagram is de titel soms een heel bijschrift; Downloaden moet bereikbaar blijven. */
+private const val MAX_TITLE_LINES = 7
 
 private fun Context.clipboardText(): String =
     getSystemService(ClipboardManager::class.java).primaryClip

@@ -1,115 +1,169 @@
 package nl.fidyo.app.ui.components
 
+import android.animation.ValueAnimator
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilterChip
+import androidx.compose.foundation.progressSemantics
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import nl.fidyo.app.R
-import nl.fidyo.app.core.FidyoError
 import nl.fidyo.app.core.MediaFormat
-import nl.fidyo.app.ui.messageRes
+import nl.fidyo.app.ui.theme.FidyoType
 
-@OptIn(ExperimentalLayoutApi::class)
+/** Afstand van de inhoud tot de zijkanten van het scherm. */
+val PagePadding = 20.dp
+
+/** Op tablets en in liggende stand blijft de inhoud goed leesbaar in plaats van uitgerekt. */
+val MaxContentWidth = 560.dp
+
 @Composable
-fun <T> ChoiceRow(
-    label: String,
-    options: List<T>,
-    selected: T,
-    optionText: @Composable (T) -> String,
-    onSelect: (T) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Column(modifier) {
-        Text(label, style = MaterialTheme.typography.labelLarge)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            options.forEach { option ->
-                FilterChip(
-                    selected = option == selected,
-                    onClick = { onSelect(option) },
-                    label = { Text(optionText(option)) },
-                )
-            }
-        }
+fun ScreenHeader(title: String, modifier: Modifier = Modifier) {
+    Row(
+        modifier.fillMaxWidth().padding(start = PagePadding, end = PagePadding, top = 24.dp, bottom = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            title,
+            style = FidyoType.screenTitle,
+            color = MaterialTheme.colorScheme.onBackground,
+            modifier = Modifier.weight(1f).semantics { heading() },
+        )
+        Mark()
+    }
+}
+
+@Composable
+fun FidyoCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    Surface(
+        shape = RoundedCornerShape(21.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        Column(content = content)
     }
 }
 
 /** Toont de thumbnail, of een icoon als die ontbreekt of niet meer te laden is. */
 @Composable
-fun Thumbnail(url: String?, format: MediaFormat, modifier: Modifier = Modifier) {
+fun Thumbnail(
+    url: String?,
+    format: MediaFormat,
+    radius: Dp,
+    modifier: Modifier = Modifier,
+    contentScale: ContentScale = ContentScale.Crop,
+) {
     Box(
         modifier
-            .clip(MaterialTheme.shapes.medium)
-            .background(MaterialTheme.colorScheme.secondaryContainer),
+            .clip(RoundedCornerShape(radius))
+            .background(MaterialTheme.colorScheme.surfaceVariant),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
             painterResource(if (format == MediaFormat.MP3) R.drawable.ic_audio else R.drawable.ic_video),
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSecondaryContainer,
-            modifier = Modifier.size(28.dp),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(24.dp),
         )
         AsyncImage(
             model = url,
             contentDescription = null,
-            contentScale = ContentScale.Crop,
+            contentScale = contentScale,
             modifier = Modifier.fillMaxSize(),
         )
     }
 }
 
+/** Voortgangsbalk; zonder [fraction] beweegt er een segment door de balk. */
 @Composable
-fun ErrorCard(error: FidyoError, updating: Boolean, onRetry: () -> Unit, onUpdate: () -> Unit) {
-    Card(
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.errorContainer,
-            contentColor = MaterialTheme.colorScheme.onErrorContainer,
-        ),
-        modifier = Modifier.fillMaxWidth(),
+fun ProgressTrack(fraction: Float?, modifier: Modifier = Modifier, height: Dp = 7.dp) {
+    val track = MaterialTheme.colorScheme.surfaceVariant
+    val color = MaterialTheme.colorScheme.primary
+    val start: Float
+    val length: Float
+    if (fraction != null) {
+        start = 0f
+        length = animateFloatAsState(fraction, tween(180), label = "voortgang").value
+    } else {
+        length = SEGMENT
+        start = if (ValueAnimator.areAnimatorsEnabled()) movingSegment() else (1 - SEGMENT) / 2
+    }
+    Canvas(
+        modifier.fillMaxWidth().height(height).clip(RoundedCornerShape(height / 2))
+            .then(if (fraction != null) Modifier.progressSemantics(fraction) else Modifier.progressSemantics()),
     ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Icon(Icons.Default.Warning, contentDescription = null)
-                Text(stringResource(error.messageRes))
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (error.suggestsUpdate) {
-                    Button(onClick = onUpdate, enabled = !updating) {
-                        Text(stringResource(if (updating) R.string.ytdlp_updating else R.string.ytdlp_update))
-                    }
-                }
-                if (error !in linkErrors) {
-                    OutlinedButton(onClick = onRetry, enabled = !updating) { Text(stringResource(R.string.retry)) }
-                }
-            }
+        val radius = CornerRadius(size.height / 2)
+        drawRoundRect(track, cornerRadius = radius)
+        if (length > 0) {
+            drawRoundRect(
+                color,
+                topLeft = Offset(start * size.width, 0f),
+                size = Size((length * size.width).coerceAtLeast(size.height), size.height),
+                cornerRadius = radius,
+            )
         }
     }
 }
 
-/** Opnieuw proberen heeft geen zin zolang de link zelf niet klopt. */
-private val linkErrors = setOf(FidyoError.INVALID_LINK, FidyoError.UNSUPPORTED_SITE, FidyoError.NOT_A_SINGLE_VIDEO)
+@Composable
+private fun movingSegment(): Float {
+    val position by rememberInfiniteTransition(label = "bezig").animateFloat(
+        initialValue = -SEGMENT,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(1200, easing = LinearEasing), RepeatMode.Restart),
+        label = "segment",
+    )
+    return position
+}
+
+private const val SEGMENT = 0.35f
+
+/** Laat nieuwe inhoud kort opkomen; bij uitgeschakelde animaties staat alles er direct. */
+@Composable
+fun Modifier.appear(durationMs: Int): Modifier {
+    val progress = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { progress.animateTo(1f, tween(durationMs)) }
+    return graphicsLayer {
+        alpha = progress.value
+        translationY = (1 - progress.value) * 8.dp.toPx()
+    }
+}

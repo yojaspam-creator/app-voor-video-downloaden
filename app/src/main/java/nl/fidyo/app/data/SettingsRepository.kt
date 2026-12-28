@@ -24,7 +24,7 @@ data class Settings(
     val defaults: DownloadOptions = DownloadOptions(),
     val allowMobileData: Boolean = true,
     val theme: ThemeMode = ThemeMode.SYSTEM,
-    val dynamicColor: Boolean = true,
+    val dynamicColor: Boolean = false,
     val ytDlpVersion: String? = null,
 )
 
@@ -45,7 +45,7 @@ class SettingsRepository(context: Context) {
             ),
             allowMobileData = data[MOBILE_DATA] ?: true,
             theme = data.enum(THEME, ThemeMode.SYSTEM),
-            dynamicColor = data[DYNAMIC_COLOR] ?: true,
+            dynamicColor = data[DYNAMIC_COLOR] ?: false,
             ytDlpVersion = data[YTDLP_VERSION],
         )
     }

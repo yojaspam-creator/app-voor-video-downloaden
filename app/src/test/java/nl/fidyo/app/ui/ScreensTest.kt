@@ -3,14 +3,34 @@ package nl.fidyo.app.ui
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.view.View
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.core.graphics.Insets
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import coil3.ColorImage
+import coil3.annotation.ExperimentalCoilApi
+import coil3.compose.AsyncImagePreviewHandler
+import coil3.compose.LocalAsyncImagePreviewHandler
 import java.io.File
 import nl.fidyo.app.core.AudioBitrate
 import nl.fidyo.app.core.DownloadOptions
@@ -25,53 +45,90 @@ import nl.fidyo.app.data.DownloadEntity
 import nl.fidyo.app.data.DownloadStatus
 import nl.fidyo.app.data.Settings
 import nl.fidyo.app.download.ActiveDownload
+import nl.fidyo.app.ui.downloads.DeleteDialog
 import nl.fidyo.app.ui.downloads.DownloadActions
 import nl.fidyo.app.ui.downloads.DownloadsScreen
+import nl.fidyo.app.ui.home.HomeActions
 import nl.fidyo.app.ui.home.HomeScreen
 import nl.fidyo.app.ui.home.HomeState
 import nl.fidyo.app.ui.home.Preview
+import nl.fidyo.app.ui.settings.SettingsActions
 import nl.fidyo.app.ui.settings.SettingsScreen
 import nl.fidyo.app.ui.theme.FidyoTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowDialog
 
-/** Tekent elk scherm echt en bewaart de afbeeldingen in app/build/schermen. */
+/**
+ * Tekent elk scherm uit het ontwerp in licht en donker en bewaart de afbeeldingen in app/build/schermen.
+ * Het formaat is dat van de ontwerpen, zonder de status- en gebarenbalk.
+ */
+@OptIn(ExperimentalCoilApi::class)
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(qualifiers = "w400dp-h860dp-420dpi")
+@Config(qualifiers = "w360dp-h743dp-xxhdpi")
 class ScreensTest {
     @get:Rule val compose = createComposeRule()
 
-    private val info = MediaInfo("Me at the zoo", "jawed", 19, null, false, listOf(1080, 720, 480))
+    private val link = "https://youtu.be/jNQXAC9IVRw"
+    private val landscape =
+        MediaInfo("Wandelen in de Dolomieten", "Mila de Vries", 522, "x", false, listOf(1080, 720, 480))
+    private val portrait = MediaInfo(
+        "Met een luchtballon boven de bergen bij zonsopkomst in het hart van Cappadocië",
+        "Noor op reis", 86, "x", false, listOf(1080, 720, 480), isPortrait = true,
+    )
 
     private lateinit var view: View
+    private var dark by mutableStateOf(false)
 
-    private fun show(tab: Tab, dark: Boolean = false, content: @Composable () -> Unit) = compose.setContent {
+    private fun show(tab: Tab, content: @Composable (PaddingValues) -> Unit) = compose.setContent {
         view = LocalView.current
-        FidyoTheme(dark, dynamicColor = false) {
-            FidyoScaffold(tab, onTab = {}, snackbar = SnackbarHostState(), content = content)
+        CompositionLocalProvider(
+            LocalInspectionMode provides true,
+            LocalAsyncImagePreviewHandler provides AsyncImagePreviewHandler {
+                ColorImage(androidx.compose.ui.graphics.Color(0xFF6F9BB0).toArgb(), 1600, 900)
+            },
+        ) {
+            FidyoTheme(dark, dynamicColor = false) {
+                FidyoScaffold(tab, onTab = {}, snackbar = SnackbarHostState(), content = content)
+            }
         }
     }
 
-    private fun save(name: String) {
-        val folder = File("build/schermen").apply { mkdirs() }
-        compose.runOnIdle {
-            val image = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
-            view.draw(Canvas(image))
-            File(folder, "$name.png").outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    private fun save(name: String, source: () -> View = { view }) {
+        for (theme in listOf("licht", "donker")) {
+            dark = theme == "donker"
+            compose.waitForIdle()
+            compose.runOnIdle {
+                val from = source()
+                val image = Bitmap.createBitmap(from.width, from.height, Bitmap.Config.ARGB_8888)
+                from.draw(Canvas(image))
+                val file = File("build/schermen/$theme/$name.png").apply { parentFile!!.mkdirs() }
+                file.outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            }
         }
+        dark = false
+        compose.waitForIdle()
     }
 
-    private fun showHome(state: HomeState, onOptions: (DownloadOptions) -> Unit = {}, onDownload: () -> Unit = {}) =
-        show(Tab.HOME) { HomeScreen(state, false, {}, {}, {}, {}, onOptions, onDownload) }
+    private fun showHome(state: HomeState, actions: HomeActions = HomeActions()) =
+        show(Tab.HOME) { HomeScreen(state, false, it, actions) }
+
+    private fun showDownloads(
+        list: List<DownloadEntity>,
+        active: ActiveDownload? = null,
+        actions: DownloadActions = DownloadActions(),
+    ) = show(Tab.DOWNLOADS) { DownloadsScreen(list, active, false, it, actions) }
 
     private fun entity(id: Long, title: String, status: DownloadStatus, format: MediaFormat, error: FidyoError? = null) =
         DownloadEntity(
-            id, "https://x", Platform.YOUTUBE, title, "Maker", 60, null, format, VideoQuality.P1080,
+            id, "https://x", Platform.YOUTUBE, title, "Maker", 60, "x", format, VideoQuality.P1080,
             AudioBitrate.KBPS_320, status, error,
             fileUri = if (status == DownloadStatus.DONE) "content://x/$id" else null,
             fileSize = if (status == DownloadStatus.DONE) 24_600_000 else null,
@@ -80,19 +137,60 @@ class ScreensTest {
 
     @Test
     fun `leeg startscherm`() {
-        showHome(HomeState())
-        compose.onNodeWithText("Plakken").assertIsDisplayed()
-        save("1-start")
+        var pasted = 0
+        showHome(HomeState(), HomeActions(paste = { pasted++ }))
+        save("01-nieuw-leeg")
+        compose.onNodeWithText("Video ophalen").assertIsNotEnabled()
+        compose.onNodeWithText("Plakken").performClick()
+        assertEquals(1, pasted)
+    }
+
+    @Test
+    fun `geplakte link kan worden opgehaald en gewist`() {
+        var loads = 0
+        var text: String? = null
+        showHome(HomeState(link), HomeActions(load = { loads++ }, changeText = { text = it }))
+        save("02-link-geplakt")
+        compose.onNodeWithText("Plakken").assertDoesNotExist()
+        compose.onNodeWithText("Video ophalen").assertIsEnabled().performClick()
+        assertEquals(1, loads)
+        compose.onNodeWithContentDescription("Link wissen").performClick()
+        assertEquals("", text)
+    }
+
+    @Test
+    fun `foute link krijgt uitleg onder het veld`() {
+        showHome(HomeState("https://vimeo.com/1", Preview.Failed(FidyoError.UNSUPPORTED_SITE)))
+        compose.onNodeWithText("FIDYO werkt alleen met links van YouTube, TikTok en Instagram.").assertIsDisplayed()
+        compose.onNodeWithText("Opnieuw proberen").assertDoesNotExist()
+        save("02b-foute-link")
+    }
+
+    @Test
+    fun `video ophalen`() {
+        showHome(HomeState(link, Preview.Loading(updating = false)))
+        compose.onNodeWithText("We zoeken de beschikbare formaten.").assertIsDisplayed()
+        save("03-ophalen")
+    }
+
+    @Test
+    fun `eerst bijwerken`() {
+        showHome(HomeState(link, Preview.Loading(updating = true)))
+        compose.onNodeWithText("Downloader wordt eerst bijgewerkt…").assertIsDisplayed()
+        save("04-bijwerken")
     }
 
     @Test
     fun `gevonden video met keuzes`() {
         var chosen: DownloadOptions? = null
         var downloads = 0
-        val state = HomeState("https://youtu.be/jNQXAC9IVRw", Preview.Ready("u", Platform.YOUTUBE, info))
-        showHome(state, { chosen = it }, { downloads++ })
-        compose.onNodeWithText("jawed · 0:19").assertIsDisplayed()
-        save("2-video")
+        showHome(
+            HomeState(link, Preview.Ready("u", Platform.YOUTUBE, landscape)),
+            HomeActions(changeOptions = { chosen = it }, download = { downloads++ }),
+        )
+        compose.onNodeWithText("08:42").assertIsDisplayed()
+        save("05-video")
+        compose.onNodeWithText("1080p").assertIsSelected()
         compose.onNodeWithText("720p").performClick()
         assertEquals(VideoQuality.P720, chosen?.videoQuality)
         compose.onNodeWithText("Audio (MP3)").performClick()
@@ -102,33 +200,161 @@ class ScreensTest {
     }
 
     @Test
+    fun `staande video als mp3`() {
+        val options = DownloadOptions(MediaFormat.MP3, audioBitrate = AudioBitrate.KBPS_320)
+        showHome(HomeState(link, Preview.Ready("u", Platform.TIKTOK, portrait), options))
+        compose.onNodeWithText("320 kbps").assertIsSelected()
+        compose.onNodeWithText("1080p").assertDoesNotExist()
+        save("06-audio")
+    }
+
+    @Test
     fun `verouderde downloader biedt direct bijwerken aan`() {
         showHome(HomeState("https://vm.tiktok.com/ZM1", Preview.Failed(FidyoError.OUTDATED)))
         compose.onNodeWithText("yt-dlp bijwerken").assertIsDisplayed()
         compose.onNodeWithText("Opnieuw proberen").assertIsDisplayed()
-        save("3-fout")
+        save("07-fout")
     }
 
     @Test
-    fun `wachtrij en geschiedenis`() {
+    fun `bezig, wachtrij en geschiedenis`() {
         val list = listOf(
-            entity(5, "Zonsondergang aan zee", DownloadStatus.QUEUED, MediaFormat.MP4),
-            entity(4, "Recept in dertig seconden met een lange titel die niet op een regel past", DownloadStatus.RUNNING, MediaFormat.MP4),
+            entity(5, "Boven de wolken", DownloadStatus.QUEUED, MediaFormat.MP4),
+            entity(4, "In de Dolomieten", DownloadStatus.RUNNING, MediaFormat.MP4),
             entity(3, "Akoestische sessie", DownloadStatus.DONE, MediaFormat.MP3),
-            entity(2, "Besloten video", DownloadStatus.FAILED, MediaFormat.MP4, FidyoError.PRIVATE_VIDEO),
         )
+        var cancelled: Long? = null
         val active = ActiveDownload(4, "x", DownloadProgress(Stage.VIDEO, 0.45f, 2_500_000, 12))
-        show(Tab.DOWNLOADS) { DownloadsScreen(list, active, false, DownloadActions()) }
-        compose.onNodeWithText("Video downloaden · 45% · 2,5 MB/s · nog 0:12").assertIsDisplayed()
-        save("4-downloads")
+        showDownloads(list, active, DownloadActions(cancel = { cancelled = it.id }))
+        compose.onNodeWithText("45%").assertIsDisplayed()
+        compose.onNodeWithText("2,5 MB/s").assertIsDisplayed()
+        compose.onNodeWithText("Nog 0:12").assertIsDisplayed()
+        save("08-downloads")
+        compose.onNodeWithContentDescription("Download van Boven de wolken annuleren").performClick()
+        assertEquals(5L, cancelled)
     }
 
     @Test
-    fun `instellingen in donker thema`() {
-        show(Tab.SETTINGS, dark = true) {
-            SettingsScreen(Settings(ytDlpVersion = "2026.12.12"), false, {}, {}, {}, {}, {})
+    fun `mislukte en geannuleerde downloads kunnen opnieuw`() {
+        val list = listOf(
+            entity(4, "Akoestische sessie", DownloadStatus.DONE, MediaFormat.MP3),
+            entity(3, "Bergtocht in de mist", DownloadStatus.FAILED, MediaFormat.MP4, FidyoError.PRIVATE_VIDEO),
+            entity(2, "Boven de wolken", DownloadStatus.CANCELLED, MediaFormat.MP4),
+        )
+        var deleted: Long? = null
+        showDownloads(list, actions = DownloadActions(delete = { deleted = it.id }))
+        compose.onNodeWithText("Mislukt", substring = true).assertExists()
+        save("09-geschiedenis")
+        compose.onNodeWithContentDescription("Bergtocht in de mist verwijderen").performClick()
+        assertEquals(3L, deleted)
+    }
+
+    @Test
+    fun `verouderde downloader na een mislukte download`() {
+        var retried = 0
+        var updated = 0
+        val failed = entity(1, "Recept", DownloadStatus.FAILED, MediaFormat.MP4, FidyoError.OUTDATED)
+        showDownloads(listOf(failed), actions = DownloadActions(retry = { retried++ }, update = { updated++ }))
+        compose.onNodeWithText("Opnieuw proberen").performClick()
+        compose.onNodeWithText("yt-dlp bijwerken").performClick()
+        assertEquals(1 to 1, retried to updated)
+    }
+
+    @Test
+    fun `lege lijst`() {
+        var opened = 0
+        showDownloads(emptyList(), actions = DownloadActions(new = { opened++ }))
+        save("10-leeg")
+        compose.onNodeWithText("Nieuwe download").performClick()
+        assertEquals(1, opened)
+    }
+
+    @Test
+    fun `verwijdervenster`() {
+        val chosen = mutableListOf<String>()
+        show(Tab.DOWNLOADS) {
+            DeleteDialog("Akoestische sessie", { chosen += "bestand" }, { chosen += "lijst" }, { chosen += "niets" })
         }
-        compose.onNodeWithText("Mobiel netwerk gebruiken").assertIsDisplayed()
-        save("5-instellingen")
+        save("11-verwijderen") { ShadowDialog.getLatestDialog().window!!.decorView }
+        compose.onNodeWithText("Bestand verwijderen").performClick()
+        compose.onNodeWithText("Alleen uit lijst").performClick()
+        compose.onNodeWithText("Annuleren").performClick()
+        assertEquals(listOf("bestand", "lijst", "niets"), chosen)
+    }
+
+    @Test
+    fun `instellingen`() {
+        var mobile: Boolean? = null
+        var updates = 0
+        val actions = SettingsActions(mobileData = { mobile = it }, update = { updates++ })
+        show(Tab.SETTINGS) { SettingsScreen(Settings(ytDlpVersion = "2026.12.12"), false, false, it, actions) }
+        save("12-instellingen-boven")
+        compose.onNodeWithText("Mobiel netwerk gebruiken").assertIsOn().performClick()
+        assertEquals(false, mobile)
+        compose.onNodeWithText("GPL-3.0", substring = true).performScrollTo()
+        save("13-instellingen-onder")
+        compose.onNodeWithText("yt-dlp bijwerken").performScrollTo().performClick()
+        assertEquals(1, updates)
+    }
+
+    @Test
+    fun `mislukte update blijft zichtbaar`() {
+        show(Tab.SETTINGS) { SettingsScreen(Settings(), false, true, it, SettingsActions()) }
+        compose.onNodeWithText("Bijwerken mislukt.", substring = true).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Opnieuw proberen").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun `inhoud blijft vrij van de statusbalk, navigatiebalk en het toetsenbord`() {
+        showHome(HomeState())
+        fun apply(keyboard: Int) = compose.runOnIdle {
+            val insets = WindowInsetsCompat.Builder()
+                .setInsets(WindowInsetsCompat.Type.statusBars(), Insets.of(0, 90, 0, 0))
+                .setInsets(WindowInsetsCompat.Type.navigationBars(), Insets.of(0, 0, 0, 144))
+                .setInsets(WindowInsetsCompat.Type.ime(), Insets.of(0, 0, 0, keyboard))
+                .setVisible(WindowInsetsCompat.Type.ime(), keyboard > 0)
+                .build()
+            ViewCompat.dispatchApplyWindowInsets(view, insets)
+        }
+        fun bounds(text: String) = compose.onNodeWithText(text).fetchSemanticsNode().boundsInRoot
+        val logo = compose.onNodeWithContentDescription("FIDYO")
+
+        apply(keyboard = 0)
+        assertTrue(logo.fetchSemanticsNode().boundsInRoot.top >= 90)
+        // De navigatie-items eindigen boven de systeembalk van 144 pixels.
+        assertEquals(view.height - 144f, bounds("Instellingen").bottom, 1f)
+        save("16-systeembalken")
+
+        apply(keyboard = 900)
+        assertTrue(bounds("Video ophalen").bottom <= view.height - 900)
+        // De navigatie blijft achter het toetsenbord, zodat de invoer alle ruimte houdt.
+        assertEquals(view.height - 144f, bounds("Instellingen").bottom, 1f)
+        save("17-toetsenbord")
+    }
+
+    @Test
+    fun `grote tekst zet plakken onder het veld`() {
+        RuntimeEnvironment.setFontScale(1.45f)
+        showHome(HomeState())
+        val field = compose.onNodeWithText("Videolink").fetchSemanticsNode().boundsInRoot
+        val paste = compose.onNodeWithText("Plakken").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        assertTrue(paste.top >= field.bottom)
+        save("14-grote-tekst")
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp-h600dp-xhdpi")
+    fun `dubbele tekstgrootte op een smal scherm blijft bedienbaar`() {
+        RuntimeEnvironment.setFontScale(2f)
+        var downloads = 0
+        showHome(
+            HomeState(link, Preview.Ready("u", Platform.INSTAGRAM, portrait)),
+            HomeActions(download = { downloads++ }),
+        )
+        save("15-dubbele-tekst")
+        compose.onNodeWithText("480p").performScrollTo().assertIsDisplayed()
+        save("15b-dubbele-tekst-keuzes")
+        compose.onNodeWithText("Downloaden").performScrollTo().performClick()
+        assertEquals(1, downloads)
     }
 }

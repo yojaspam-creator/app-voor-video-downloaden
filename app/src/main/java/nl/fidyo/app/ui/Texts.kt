@@ -1,6 +1,7 @@
 package nl.fidyo.app.ui
 
 import android.content.res.Resources
+import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -47,23 +48,32 @@ val UpdateResult.messageRes: Int
         UpdateResult.FAILED -> R.string.update_failed
     }
 
+@get:StringRes
+val MediaFormat.labelRes: Int
+    get() = if (this == MediaFormat.MP4) R.string.format_mp4 else R.string.format_mp3
+
+@get:DrawableRes
+val MediaFormat.iconRes: Int
+    get() = if (this == MediaFormat.MP4) R.drawable.ic_video else R.drawable.ic_audio
+
 fun Resources.progressText(progress: DownloadProgress): String {
-    val stage = getString(
-        when (progress.stage) {
-            Stage.PREPARING -> R.string.stage_preparing
-            Stage.VIDEO -> R.string.stage_video
-            Stage.AUDIO -> R.string.stage_audio
-            Stage.PROCESSING -> R.string.stage_processing
-            Stage.SAVING -> R.string.stage_saving
-        },
-    )
     return listOfNotNull(
-        stage,
+        getString(progress.stage.labelRes),
         progress.fraction?.let { getString(R.string.progress_percent, (it * 100).roundToInt()) },
         progress.bytesPerSecond?.let { getString(R.string.progress_speed, formatBytes(it)) },
         progress.etaSeconds?.let { getString(R.string.progress_eta, formatDuration(it)) },
     ).joinToString(" · ")
 }
+
+@get:StringRes
+val Stage.labelRes: Int
+    get() = when (this) {
+        Stage.PREPARING -> R.string.stage_preparing
+        Stage.VIDEO -> R.string.stage_video
+        Stage.AUDIO -> R.string.stage_audio
+        Stage.PROCESSING -> R.string.stage_processing
+        Stage.SAVING -> R.string.stage_saving
+    }
 
 fun Resources.optionsText(options: DownloadOptions): String = when (options.format) {
     MediaFormat.MP4 -> "MP4 · ${qualityText(options.videoQuality)}"

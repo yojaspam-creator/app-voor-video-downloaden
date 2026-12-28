@@ -61,7 +61,8 @@ class DownloadQueueTest {
         val deleted = mutableListOf<Uri>()
         override suspend fun save(source: File, title: String, format: MediaFormat) =
             SavedMedia(Uri.parse("content://test/$title"), source.length())
-        override suspend fun delete(uri: Uri) = deleted.add(uri)
+        var refusesDelete = false
+        override suspend fun delete(uri: Uri) = !refusesDelete && deleted.add(uri)
     }
 
     private class FakeEngine(
@@ -240,6 +241,17 @@ class DownloadQueueTest {
         assertTrue(storage.deleted.isEmpty())
         assertTrue(queue.remove(queue.byTitle("b"), deleteFile = true))
         assertEquals(listOf(Uri.parse("content://test/b")), storage.deleted)
+        assertTrue(queue.downloads.first().isEmpty())
+    }
+
+    @Test
+    fun `houdt de download in de lijst als het bestand niet weg kan`() = runBlocking {
+        val queue = queue(FakeEngine())
+        queue.add("a")
+        queue.processAll()
+        storage.refusesDelete = true
+        assertFalse(queue.remove(queue.byTitle("a"), deleteFile = true))
+        assertTrue(queue.remove(queue.byTitle("a"), deleteFile = false))
         assertTrue(queue.downloads.first().isEmpty())
     }
 }

@@ -26,6 +26,10 @@ enum class FidyoError {
     /** Bij deze fouten is een verouderde yt-dlp een waarschijnlijke oorzaak. */
     val suggestsUpdate: Boolean
         get() = this == OUTDATED || this == BOT_CHECK || this == UNKNOWN
+
+    /** De link zelf klopt niet; opnieuw proberen heeft dan geen zin. */
+    val isLinkError: Boolean
+        get() = this == INVALID_LINK || this == UNSUPPORTED_SITE || this == NOT_A_SINGLE_VIDEO
 }
 
 class FidyoException(

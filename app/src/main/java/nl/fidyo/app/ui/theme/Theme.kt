@@ -2,38 +2,27 @@ package nl.fidyo.app.ui.theme
 
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.graphics.ColorUtils
 import nl.fidyo.app.data.ThemeMode
 
-// Voorlopige kleuren. Het definitieve ontwerp vervangt alleen dit bestand en de onderdelen in ui/components.
-private val LightColors = lightColorScheme(
-    primary = Color(0xFF0B5C5E),
-    onPrimary = Color.White,
-    primaryContainer = Color(0xFFC4EBEA),
-    onPrimaryContainer = Color(0xFF002021),
-    secondaryContainer = Color(0xFFDAE5E4),
-    onSecondaryContainer = Color(0xFF141D1D),
-    background = Color(0xFFFBFCFB),
-    surface = Color(0xFFFBFCFB),
-)
+/** Wat het ontwerp naast de Material-kleuren nodig heeft: [glow] is het verloop bovenaan Nieuw. */
+@Immutable
+data class FidyoLook(val dark: Boolean, val glow: Color)
 
-private val DarkColors = darkColorScheme(
-    primary = Color(0xFF8AD3D3),
-    onPrimary = Color(0xFF003738),
-    primaryContainer = Color(0xFF004F51),
-    onPrimaryContainer = Color(0xFFC4EBEA),
-    secondaryContainer = Color(0xFF334140),
-    onSecondaryContainer = Color(0xFFDAE5E4),
-    background = Color(0xFF101414),
-    surface = Color(0xFF101414),
-)
+val LocalFidyoLook = staticCompositionLocalOf { FidyoLook(dark = false, glow = GlowLight) }
 
 @Composable
 fun ThemeMode.isDark(): Boolean = when (this) {
@@ -45,11 +34,37 @@ fun ThemeMode.isDark(): Boolean = when (this) {
 @Composable
 fun FidyoTheme(dark: Boolean, dynamicColor: Boolean, content: @Composable () -> Unit) {
     val context = LocalContext.current
-    val colors = when {
-        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
-            if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        dark -> DarkColors
-        else -> LightColors
+    val configuration = LocalConfiguration.current
+    val wallpaper = remember(dark, dynamicColor, configuration) {
+        if (dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val scheme = if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+            scheme.takeIf { it.isReadable() }
+        } else {
+            null
+        }
     }
-    MaterialTheme(colorScheme = colors, content = content)
+    val colors = wallpaper ?: if (dark) FidyoDark else FidyoLight
+    val glow = wallpaper?.surfaceContainer ?: if (dark) GlowDark else GlowLight
+    CompositionLocalProvider(LocalFidyoLook provides FidyoLook(dark, glow)) {
+        MaterialTheme(colorScheme = colors, typography = FidyoTypography, content = content)
+    }
 }
+
+/** Systeemkleuren verschillen per fabrikant; bij te weinig contrast gebruikt FIDYO de eigen kleuren. */
+internal fun ColorScheme.isReadable(): Boolean = listOf(
+    onPrimary to primary,
+    onPrimaryContainer to primaryContainer,
+    onBackground to background,
+    onSurface to surface,
+    onSurfaceVariant to background,
+    onSurfaceVariant to surface,
+    onSurfaceVariant to surfaceVariant,
+    primary to background,
+    primary to surface,
+    error to background,
+    error to surface,
+    onError to error,
+    onErrorContainer to errorContainer,
+).all { (text, behind) -> ColorUtils.calculateContrast(text.toArgb(), behind.toArgb()) >= MIN_CONTRAST }
+
+private const val MIN_CONTRAST = 4.5

@@ -3,6 +3,14 @@
 Android-app om video's van YouTube, TikTok en Instagram via een link op te slaan als MP4 of MP3.
 Alles draait op de telefoon zelf: geen server, account, advertenties of tracking.
 
+<p>
+  <img src="docs/schermen/1-start.png" width="19%" alt="Startscherm met linkveld">
+  <img src="docs/schermen/2-video.png" width="19%" alt="Gevonden video met formaat en kwaliteit">
+  <img src="docs/schermen/3-fout.png" width="19%" alt="Uitleg als ophalen mislukt">
+  <img src="docs/schermen/4-downloads.png" width="19%" alt="Voortgang, wachtrij en geschiedenis">
+  <img src="docs/schermen/5-instellingen.png" width="19%" alt="Instellingen in het donkere thema">
+</p>
+
 ## Installeren
 
 Download de APK bij **Actions**, open de nieuwste run en kies onder *Artifacts*:
@@ -35,7 +43,9 @@ python3 tools/testserver.py MAP
 | `engine` | yt-dlp uitvoeren en bijwerken |
 | `download` | Wachtrij, achtergronddienst en meldingen |
 | `data` | Geschiedenis, instellingen en opslag in Download/FIDYO |
-| `ui` | Schermen; kleuren staan in `ui/theme`, herbruikbare onderdelen in `ui/components` |
+| `ui` | Schermen; kleuren en letters staan in `ui/theme`, herbruikbare onderdelen in `ui/components` |
+
+Het uiterlijk volgt de [ontwerpgids](docs/ontwerpgids.md).
 
 ## Ondertekenen
 
@@ -47,5 +57,6 @@ eigen gebruik. Voor publicatie stel je in GitHub de secrets `FIDYO_KEYSTORE_BASE
 
 GPL-3.0, zie [LICENSE](LICENSE). Dat is verplicht, omdat FIDYO de GPL-library
 [youtubedl-android](https://github.com/yausername/youtubedl-android) gebruikt. De app bevat verder
-yt-dlp, FFmpeg, Python en QuickJS. De werking is geïnspireerd op
+yt-dlp, FFmpeg, Python en QuickJS, en het lettertype Plus Jakarta Sans (OFL 1.1, tekst in
+`app/src/main/assets/licenties`). De werking is geïnspireerd op
 [Seal](https://github.com/JunkFood02/Seal); er is geen code of vormgeving van Seal overgenomen.

@@ -99,11 +99,11 @@ class DownloadQueue(
         }
     }
 
-    /** Geeft false terug als het bestand zelf niet verwijderd kon worden. */
+    /** Geeft false terug als het bestand niet verwijderd kon worden; de download blijft dan in de lijst. */
     suspend fun remove(download: DownloadEntity, deleteFile: Boolean): Boolean {
         val uri = download.fileUri?.let(Uri::parse)
         val deleted = !deleteFile || uri == null || storage.delete(uri)
-        dao.delete(download.id)
+        if (deleted) dao.delete(download.id)
         return deleted
     }
 

@@ -50,6 +50,7 @@ class ParsersTest {
     fun `staande video telt de korte zijde als kwaliteit`() {
         val info = MediaInfoParser.parse("""{"title":"a","formats":[{"vcodec":"h264","width":1080,"height":1920}]}""")
         assertEquals(listOf(1080), info.heights)
+        assertTrue(info.isPortrait)
         assertTrue(VideoQuality.P1080 in info.usefulQualities())
     }
 

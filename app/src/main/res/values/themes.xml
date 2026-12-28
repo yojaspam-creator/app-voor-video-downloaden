@@ -3,6 +3,6 @@
     <style name="Theme.Fidyo" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/window_background</item>
     </style>
-    <color name="window_background">#FFFBFCFB</color>
-    <color name="launcher_background">#FF0B5C5E</color>
+    <color name="window_background">#FFF7F8FF</color>
+    <color name="launcher_background">#FF4938E8</color>
 </resources>

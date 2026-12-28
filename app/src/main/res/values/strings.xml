@@ -9,23 +9,28 @@
 
     <!-- Nieuwe download -->
     <string name="link_label">Videolink</string>
-    <string name="link_placeholder">Link van YouTube, TikTok of Instagram</string>
     <string name="paste">Plakken</string>
-    <string name="clear">Wissen</string>
+    <string name="clear">Link wissen</string>
     <string name="search">Video ophalen</string>
-    <string name="home_hint">Plak een link, of kies in YouTube, TikTok of Instagram voor Delen en daarna FIDYO.</string>
+    <string name="home_title">Nieuwe download</string>
+    <string name="home_hint">Plak een link en kies daarna voor video (MP4) of audio (MP3).</string>
+    <string name="share_tip">Tik in een andere app op Delen en kies FIDYO.</string>
     <string name="loading_info">Video ophalen…</string>
+    <string name="loading_formats">We zoeken de beschikbare formaten.</string>
+    <string name="loading_failed">Ophalen mislukt</string>
+    <string name="permission_needed">Toestemming nodig</string>
     <string name="loading_update">Downloader wordt eerst bijgewerkt…</string>
-    <string name="clipboard_empty">Er staat geen tekst op het klembord.</string>
+    <string name="clipboard_no_link">Geen videolink op het klembord.</string>
     <string name="format">Formaat</string>
     <string name="format_mp4">Video (MP4)</string>
     <string name="format_mp3">Audio (MP3)</string>
     <string name="quality">Kwaliteit</string>
     <string name="quality_best">Beste</string>
     <string name="quality_height">%1$dp</string>
-    <string name="quality_hint_h264">Speelt op vrijwel elk apparaat af (H.264).</string>
-    <string name="quality_hint_h264_tiktok">Speelt op vrijwel elk apparaat af (H.264). TikTok levert dit soms in lagere resolutie; kies dan Beste.</string>
+    <string name="quality_hint_h264">Geschikt voor de meeste apparaten (H.264).</string>
+    <string name="quality_hint_h264_tiktok">Geschikt voor de meeste apparaten (H.264). TikTok levert dit soms in lagere resolutie; kies dan Beste.</string>
     <string name="quality_hint_best">Hoogste resolutie. Oudere apparaten spelen dit soms niet af.</string>
+    <string name="quality_hint_audio">Je bewaart alleen het geluid.</string>
     <string name="bitrate_kbps">%1$d kbps</string>
     <string name="download">Downloaden</string>
     <string name="added_to_queue">Toegevoegd aan de wachtrij</string>
@@ -40,24 +45,28 @@
     <string name="progress_percent">%1$d%%</string>
     <string name="progress_speed">%1$s/s</string>
     <string name="progress_eta">nog %1$s</string>
+    <string name="progress_eta_label">Nog %1$s</string>
 
     <!-- Downloads -->
     <string name="section_active">Bezig</string>
+    <string name="section_queue">In wachtrij</string>
     <string name="section_history">Geschiedenis</string>
-    <string name="downloads_empty">Nog geen downloads. Plak een link om te beginnen.</string>
-    <string name="status_queued">In wachtrij</string>
+    <string name="downloads_empty_title">Nog geen downloads</string>
+    <string name="downloads_empty">Je ziet hier straks je downloads en de voortgang van elke video.</string>
+    <string name="status_failed">Mislukt</string>
     <string name="status_cancelled">Geannuleerd</string>
     <string name="cancel">Annuleren</string>
     <string name="retry">Opnieuw proberen</string>
     <string name="open">Openen</string>
-    <string name="share">Delen</string>
-    <string name="delete">Verwijderen</string>
+    <string name="cancel_download">Download van %1$s annuleren</string>
+    <string name="share_download">%1$s delen</string>
+    <string name="delete_download">%1$s verwijderen</string>
     <string name="delete_title">Download verwijderen?</string>
-    <string name="delete_message">Je kunt het bestand van je telefoon verwijderen, of alleen deze regel uit de geschiedenis.</string>
+    <string name="delete_message">‘%1$s’ verdwijnt uit je geschiedenis. Wil je het bestand ook van je apparaat verwijderen?</string>
     <string name="delete_file">Bestand verwijderen</string>
     <string name="delete_entry">Alleen uit lijst</string>
     <string name="file_missing">Het bestand staat niet meer op je telefoon.</string>
-    <string name="file_not_deleted">Android liet het bestand niet verwijderen. Verwijder het via je bestandsbeheer.</string>
+    <string name="file_not_deleted">Verwijderen mislukt. Verwijder het bestand via je bestandsbeheer en kies daarna Alleen uit lijst.</string>
     <string name="no_app">Er is geen app gevonden die dit bestand kan openen.</string>
 
     <!-- Instellingen -->
@@ -66,26 +75,29 @@
     <string name="settings_audio_quality">Audiokwaliteit</string>
     <string name="settings_network">Netwerk</string>
     <string name="settings_mobile_data">Mobiel netwerk gebruiken</string>
-    <string name="settings_mobile_data_hint">Uit: alleen downloaden via wifi.</string>
+    <string name="mobile_data_on">Aan · Wifi en mobiel netwerk</string>
+    <string name="mobile_data_off">Uit · Alleen via wifi</string>
     <string name="settings_appearance">Weergave</string>
     <string name="settings_theme">Thema</string>
     <string name="theme_system">Systeem</string>
     <string name="theme_light">Licht</string>
     <string name="theme_dark">Donker</string>
     <string name="settings_dynamic_color">Kleuren van je achtergrond</string>
-    <string name="settings_dynamic_color_hint">Werkt op Android 12 en hoger.</string>
+    <string name="dynamic_color_on">Aan · Kleuren van je achtergrond</string>
+    <string name="dynamic_color_off">Uit · Vanaf Android 12</string>
     <string name="settings_downloader">Downloader</string>
-    <string name="ytdlp_version">Versie van yt-dlp: %1$s</string>
+    <string name="ytdlp_version">Versie van yt-dlp</string>
     <string name="ytdlp_version_unknown">onbekend</string>
-    <string name="ytdlp_hint">FIDYO controleert wekelijks op een nieuwe versie. Werkt een site ineens niet meer? Werk dan bij.</string>
+    <string name="ytdlp_hint">FIDYO controleert wekelijks op updates.</string>
     <string name="ytdlp_update">yt-dlp bijwerken</string>
     <string name="ytdlp_updating">Bezig met bijwerken…</string>
     <string name="update_done">yt-dlp is bijgewerkt.</string>
     <string name="update_current">Je hebt al de nieuwste versie.</string>
     <string name="update_busy">Er loopt nog een download. Probeer het daarna opnieuw.</string>
-    <string name="update_failed">Bijwerken is niet gelukt. Controleer je internetverbinding en probeer het opnieuw.</string>
+    <string name="update_failed">Bijwerken mislukt. Controleer je internetverbinding en probeer het opnieuw.</string>
     <string name="settings_about">Over FIDYO</string>
-    <string name="about_text">Versie %1$s. FIDYO is vrije software onder de GPL-3.0-licentie en gebruikt yt-dlp, ffmpeg, Python en QuickJS.</string>
+    <string name="about_intro">Gratis, zonder account en zonder advertenties. Bewaar een video als MP4 of het geluid als MP3.</string>
+    <string name="about_text">Versie %1$s. FIDYO is vrije software onder de GPL-3.0-licentie en gebruikt yt-dlp, ffmpeg, Python, QuickJS en het lettertype Plus Jakarta Sans.</string>
 
     <!-- Meldingen -->
     <string name="channel_progress">Lopende downloads</string>
@@ -98,7 +110,7 @@
     <string name="error_not_a_single_video">Deze link gaat niet naar één video. Open de video zelf en kopieer daar de link.</string>
     <string name="error_no_internet">Geen internetverbinding. Controleer je wifi of mobiele netwerk en probeer het opnieuw.</string>
     <string name="error_mobile_data_off">Downloaden via het mobiele netwerk staat uit. Maak verbinding met wifi of pas dit aan bij Instellingen.</string>
-    <string name="error_private_video">Deze video is privé en kan niet worden gedownload.</string>
+    <string name="error_private_video">Deze video is privé. Je kunt hem niet downloaden.</string>
     <string name="error_video_unavailable">Deze video bestaat niet meer of is verwijderd.</string>
     <string name="error_login_required">Deze video is alleen te zien als je bent ingelogd. FIDYO kan hem daarom niet downloaden.</string>
     <string name="error_bot_check">De site vraagt om een extra controle. Probeer het later, wissel tussen wifi en mobiel netwerk, of werk yt-dlp bij.</string>
@@ -110,7 +122,7 @@
     <string name="error_no_space">Er is te weinig opslagruimte. Maak ruimte vrij en probeer het opnieuw.</string>
     <string name="error_storage_permission">FIDYO heeft toestemming nodig om bestanden op te slaan. Geef die via Android-instellingen, Apps, FIDYO.</string>
     <string name="error_save_failed">Het bestand kon niet worden opgeslagen. Probeer het opnieuw.</string>
-    <string name="error_outdated">De site is waarschijnlijk veranderd en yt-dlp is verouderd. Werk yt-dlp bij en probeer het opnieuw.</string>
+    <string name="error_outdated">De website is mogelijk veranderd. Werk yt-dlp bij en probeer de video daarna opnieuw op te halen.</string>
     <string name="error_interrupted">De download is onderbroken. Probeer het opnieuw.</string>
     <string name="error_unknown">Er ging iets mis. Probeer het opnieuw of werk yt-dlp bij.</string>
 </resources>

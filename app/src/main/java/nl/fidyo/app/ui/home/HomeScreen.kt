@@ -7,57 +7,101 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Clear
-import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import nl.fidyo.app.R
 import nl.fidyo.app.core.AudioBitrate
 import nl.fidyo.app.core.DownloadOptions
+import nl.fidyo.app.core.FidyoError
+import nl.fidyo.app.core.LinkParser
+import nl.fidyo.app.core.LinkResult
 import nl.fidyo.app.core.MediaFormat
+import nl.fidyo.app.core.MediaInfo
 import nl.fidyo.app.core.Platform
 import nl.fidyo.app.core.VideoQuality
-import nl.fidyo.app.ui.components.ChoiceRow
-import nl.fidyo.app.ui.components.ErrorCard
+import nl.fidyo.app.ui.components.ButtonKind
+import nl.fidyo.app.ui.components.ChoiceGroup
+import nl.fidyo.app.ui.components.DownloadIllustration
+import nl.fidyo.app.ui.components.FidyoButton
+import nl.fidyo.app.ui.components.Logo
+import nl.fidyo.app.ui.components.MaxContentWidth
+import nl.fidyo.app.ui.components.PagePadding
+import nl.fidyo.app.ui.components.ProgressTrack
 import nl.fidyo.app.ui.components.Thumbnail
+import nl.fidyo.app.ui.components.appear
 import nl.fidyo.app.ui.formatDuration
+import nl.fidyo.app.ui.iconRes
+import nl.fidyo.app.ui.labelRes
+import nl.fidyo.app.ui.messageRes
 import nl.fidyo.app.ui.qualityText
+import nl.fidyo.app.ui.theme.DurationBackground
+import nl.fidyo.app.ui.theme.DurationText
+import nl.fidyo.app.ui.theme.FidyoType
+import nl.fidyo.app.ui.theme.LocalFidyoLook
+
+data class HomeActions(
+    val changeText: (String) -> Unit = {},
+    val paste: () -> Unit = {},
+    val load: () -> Unit = {},
+    val update: () -> Unit = {},
+    val changeOptions: (DownloadOptions) -> Unit = {},
+    val download: () -> Unit = {},
+)
 
 @Composable
-fun HomeRoute(viewModel: HomeViewModel, onMessage: (Int) -> Unit, onQueued: () -> Unit) {
+fun HomeRoute(viewModel: HomeViewModel, padding: PaddingValues, onMessage: (Int) -> Unit, onQueued: () -> Unit) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val updating by viewModel.updating.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -76,81 +120,245 @@ fun HomeRoute(viewModel: HomeViewModel, onMessage: (Int) -> Unit, onQueued: () -
     HomeScreen(
         state = state,
         updating = updating,
-        onTextChange = viewModel::setText,
-        onPaste = {
-            val text = context.clipboardText()
-            if (text.isNullOrBlank()) onMessage(R.string.clipboard_empty) else viewModel.open(text)
-        },
-        onLoad = viewModel::load,
-        onUpdate = viewModel::updateAndRetry,
-        onOptionsChange = viewModel::setOptions,
-        onDownload = {
-            val missing = context.missingPermissions()
-            if (missing.isEmpty()) download() else permissions.launch(missing)
-        },
+        padding = padding,
+        actions = HomeActions(
+            changeText = viewModel::setText,
+            paste = { if (!viewModel.paste(context.clipboardText())) onMessage(R.string.clipboard_no_link) },
+            load = viewModel::load,
+            update = { viewModel.updateAndRetry(onMessage) },
+            changeOptions = viewModel::setOptions,
+            download = {
+                val missing = context.missingPermissions()
+                if (missing.isEmpty()) download() else permissions.launch(missing)
+            },
+        ),
     )
 }
 
 @Composable
-fun HomeScreen(
-    state: HomeState,
-    updating: Boolean,
-    onTextChange: (String) -> Unit,
-    onPaste: () -> Unit,
-    onLoad: () -> Unit,
-    onUpdate: () -> Unit,
-    onOptionsChange: (DownloadOptions) -> Unit,
-    onDownload: () -> Unit,
-) {
-    val keyboard = LocalSoftwareKeyboardController.current
+fun HomeScreen(state: HomeState, updating: Boolean, padding: PaddingValues, actions: HomeActions) {
+    val preview = state.preview
+    val linkError = (preview as? Preview.Failed)?.error?.takeIf { it.isLinkError }
+    val atStart = preview is Preview.Empty || linkError != null
+    val focus = LocalFocusManager.current
+    val scroll = rememberScrollState()
     fun load() {
-        keyboard?.hide()
-        onLoad()
+        focus.clearFocus()
+        actions.load()
     }
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+    LaunchedEffect(preview::class) { scroll.scrollTo(0) }
+
+    BoxWithConstraints(
+        Modifier.fillMaxSize().glow(atStart).padding(padding).consumeWindowInsets(padding).imePadding(),
+        contentAlignment = Alignment.TopCenter,
     ) {
-        OutlinedTextField(
-            value = state.text,
-            onValueChange = onTextChange,
-            label = { Text(stringResource(R.string.link_label)) },
-            placeholder = { Text(stringResource(R.string.link_placeholder)) },
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Search),
-            keyboardActions = KeyboardActions(onSearch = { load() }),
-            trailingIcon = {
-                if (state.text.isNotEmpty()) {
-                    IconButton(onClick = { onTextChange("") }) {
-                        Icon(Icons.Default.Clear, stringResource(R.string.clear))
-                    }
-                }
-            },
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            OutlinedButton(onClick = onPaste, modifier = Modifier.weight(1f)) {
-                Icon(painterResource(R.drawable.ic_paste), null, Modifier.size(18.dp))
-                Text(stringResource(R.string.paste), Modifier.padding(start = 8.dp))
+        // Bij grote letters, een laag scherm of een open toetsenbord krijgt de bediening de ruimte.
+        val largeText = LocalDensity.current.fontScale >= LARGE_TEXT || maxWidth < 320.dp
+        val showIllustration = !largeText && maxHeight >= 540.dp
+
+        Column(
+            Modifier
+                .verticalScroll(scroll)
+                .widthIn(max = MaxContentWidth)
+                .padding(start = PagePadding, end = PagePadding, top = 14.dp, bottom = 16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Logo()
+            when {
+                atStart -> StartHeader(showIllustration)
+                preview is Preview.Loading -> LoadingHeader(preview.updating, showIllustration)
+                preview is Preview.Failed -> Title(R.string.home_title, top = 45.dp, bottom = 27.dp, style = FidyoType.statusTitle)
+                else -> Spacer(Modifier.height(18.dp))
             }
-            Button(onClick = ::load, enabled = state.text.isNotBlank(), modifier = Modifier.weight(1f)) {
-                Text(stringResource(R.string.search))
+            LinkField(
+                text = state.text,
+                onTextChange = actions.changeText,
+                onSubmit = ::load,
+                onPaste = actions.paste,
+                readOnly = preview is Preview.Loading,
+                isError = preview is Preview.Failed,
+                errorText = linkError?.let { stringResource(it.messageRes) },
+                pasteInside = !largeText,
+            )
+            when {
+                atStart -> StartActions(state.text, largeText, actions.paste, ::load)
+                preview is Preview.Failed -> ErrorCard(
+                    preview.error,
+                    updating,
+                    onRetry = ::load,
+                    onUpdate = actions.update,
+                    modifier = Modifier.padding(top = 22.dp).appear(180),
+                )
+                preview is Preview.Ready -> ReadyPreview(
+                    preview,
+                    state.options,
+                    largeText,
+                    actions.changeOptions,
+                    actions.download,
+                    Modifier.padding(top = 16.dp).appear(220),
+                )
             }
         }
-        when (val preview = state.preview) {
-            Preview.Empty -> Text(
-                stringResource(R.string.home_hint),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            is Preview.Loading -> Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
+    }
+}
+
+@Composable
+private fun Modifier.glow(visible: Boolean): Modifier {
+    if (!visible) return this
+    val end = with(LocalDensity.current) { 365.dp.toPx() }
+    return background(
+        Brush.verticalGradient(
+            listOf(LocalFidyoLook.current.glow, MaterialTheme.colorScheme.background),
+            endY = end,
+        ),
+    )
+}
+
+@Composable
+private fun Title(text: Int, top: Dp, bottom: Dp, style: TextStyle = FidyoType.screenTitle) = Text(
+    stringResource(text),
+    style = style,
+    color = MaterialTheme.colorScheme.onBackground,
+    textAlign = TextAlign.Center,
+    modifier = Modifier.padding(top = top, bottom = bottom).semantics { heading() },
+)
+
+@Composable
+private fun Explanation(text: Int, modifier: Modifier = Modifier) = Text(
+    stringResource(text),
+    style = FidyoType.body,
+    color = MaterialTheme.colorScheme.onSurfaceVariant,
+    textAlign = TextAlign.Center,
+    modifier = modifier,
+)
+
+@Composable
+private fun StartHeader(showIllustration: Boolean) {
+    AnimatedVisibility(showIllustration) {
+        DownloadIllustration(Modifier.padding(top = 29.dp).size(width = 280.dp, height = 208.dp))
+    }
+    Title(R.string.home_title, top = if (showIllustration) 9.dp else 28.dp, bottom = 9.dp)
+    Explanation(R.string.home_hint, Modifier.padding(bottom = 30.dp).widthIn(max = 260.dp))
+}
+
+@Composable
+private fun LoadingHeader(updating: Boolean, showIllustration: Boolean) {
+    if (showIllustration) {
+        DownloadIllustration(Modifier.padding(top = 60.dp).size(width = 210.dp, height = 156.dp))
+    }
+    Column(
+        Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Title(
+            R.string.loading_info,
+            top = if (showIllustration) 5.dp else 44.dp,
+            bottom = 16.dp,
+            style = FidyoType.statusTitle,
+        )
+        Explanation(if (updating) R.string.loading_update else R.string.loading_formats)
+    }
+    ProgressTrack(
+        fraction = null,
+        height = 6.dp,
+        modifier = Modifier.padding(top = 24.dp, bottom = 46.dp).widthIn(max = 252.dp),
+    )
+}
+
+@Composable
+private fun StartActions(text: String, largeText: Boolean, onPaste: () -> Unit, onLoad: () -> Unit) {
+    val usable = remember(text) { LinkParser.parse(text) is LinkResult.Valid }
+    if (largeText && text.isEmpty()) {
+        FidyoButton(
+            stringResource(R.string.paste),
+            onPaste,
+            Modifier.fillMaxWidth().padding(top = 14.dp),
+            icon = R.drawable.ic_paste,
+        )
+    }
+    FidyoButton(
+        stringResource(R.string.search),
+        onLoad,
+        Modifier.fillMaxWidth().padding(top = 14.dp),
+        trailingIcon = if (largeText) null else R.drawable.ic_forward,
+        enabled = usable,
+    )
+    Row(
+        Modifier.fillMaxWidth().padding(start = 11.dp, end = 11.dp, top = 32.dp),
+        horizontalArrangement = Arrangement.spacedBy(13.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Surface(
+            shape = CircleShape,
+            color = MaterialTheme.colorScheme.primaryContainer,
+            contentColor = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(44.dp),
+        ) {
+            Icon(painterResource(R.drawable.ic_share), contentDescription = null, Modifier.padding(12.dp))
+        }
+        Text(
+            stringResource(R.string.share_tip),
+            style = FidyoType.detail,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.widthIn(max = if (largeText) Dp.Unspecified else 205.dp),
+        )
+    }
+}
+
+@Composable
+private fun ErrorCard(
+    error: FidyoError,
+    updating: Boolean,
+    onRetry: () -> Unit,
+    onUpdate: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        shape = RoundedCornerShape(24.dp),
+        color = MaterialTheme.colorScheme.errorContainer,
+        contentColor = MaterialTheme.colorScheme.onErrorContainer,
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.padding(20.dp)) {
+            Column(
+                Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+                verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                CircularProgressIndicator(Modifier.size(28.dp))
-                Text(stringResource(if (preview.updating) R.string.loading_update else R.string.loading_info))
+                Row(
+                    Modifier.padding(top = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(painterResource(R.drawable.ic_error), contentDescription = null, Modifier.size(24.dp))
+                    val permission = error == FidyoError.STORAGE_PERMISSION
+                    Text(
+                        stringResource(if (permission) R.string.permission_needed else R.string.loading_failed),
+                        style = FidyoType.title,
+                    )
+                }
+                Text(stringResource(error.messageRes), style = FidyoType.body)
             }
-            is Preview.Failed -> ErrorCard(preview.error, updating, onRetry = onLoad, onUpdate = onUpdate)
-            is Preview.Ready -> ReadyPreview(preview, state.options, onOptionsChange, onDownload)
+            Spacer(Modifier.height(20.dp))
+            if (error.suggestsUpdate) {
+                FidyoButton(
+                    stringResource(if (updating) R.string.ytdlp_updating else R.string.ytdlp_update),
+                    onUpdate,
+                    Modifier.fillMaxWidth(),
+                    icon = R.drawable.ic_update,
+                    enabled = !updating,
+                    minHeight = 52.dp,
+                )
+                Spacer(Modifier.height(12.dp))
+            }
+            FidyoButton(
+                stringResource(R.string.retry),
+                onRetry,
+                Modifier.fillMaxWidth(),
+                kind = if (error.suggestsUpdate) ButtonKind.OUTLINED else ButtonKind.PRIMARY,
+                icon = R.drawable.ic_retry,
+                enabled = !updating,
+                minHeight = 52.dp,
+            )
         }
     }
 }
@@ -159,74 +367,149 @@ fun HomeScreen(
 private fun ReadyPreview(
     preview: Preview.Ready,
     options: DownloadOptions,
+    largeText: Boolean,
     onOptionsChange: (DownloadOptions) -> Unit,
     onDownload: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    val resources = LocalResources.current
-    val info = preview.info
-    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Thumbnail(info.thumbnailUrl, options.format, Modifier.fillMaxWidth().aspectRatio(16f / 9f))
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(
-                info.title,
-                style = MaterialTheme.typography.titleMedium,
-                maxLines = 3,
-                overflow = TextOverflow.Ellipsis,
-            )
-            val details = listOfNotNull(info.uploader, info.durationSeconds?.let { formatDuration(it.toLong()) })
-            if (details.isNotEmpty()) {
-                Text(details.joinToString(" · "), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
-        ChoiceRow(
+    Column(modifier.fillMaxWidth()) {
+        VideoSummary(preview.info, options.format, sideBySide = preview.info.isPortrait && !largeText)
+        ChoiceGroup(
             label = stringResource(R.string.format),
             options = MediaFormat.entries,
             selected = options.format,
-            optionText = { stringResource(if (it == MediaFormat.MP4) R.string.format_mp4 else R.string.format_mp3) },
+            optionText = { stringResource(it.labelRes) },
+            optionIcon = { it.iconRes },
             onSelect = { onOptionsChange(options.copy(format = it)) },
         )
-        when (options.format) {
-            MediaFormat.MP4 -> Column {
-                ChoiceRow(
-                    label = stringResource(R.string.quality),
-                    options = info.usefulQualities(),
-                    selected = options.videoQuality,
-                    optionText = { resources.qualityText(it) },
-                    onSelect = { onOptionsChange(options.copy(videoQuality = it)) },
-                )
+        Crossfade(options.format, Modifier.padding(top = 12.dp), tween(180), label = "kwaliteit") { format ->
+            Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                QualityChoice(format, preview.info, options, onOptionsChange)
                 Text(
                     stringResource(
                         when {
+                            format == MediaFormat.MP3 -> R.string.quality_hint_audio
                             options.videoQuality == VideoQuality.BEST -> R.string.quality_hint_best
                             preview.platform == Platform.TIKTOK -> R.string.quality_hint_h264_tiktok
                             else -> R.string.quality_hint_h264
                         },
                     ),
-                    style = MaterialTheme.typography.bodySmall,
+                    style = FidyoType.hint,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            MediaFormat.MP3 -> ChoiceRow(
-                label = stringResource(R.string.quality),
-                options = AudioBitrate.entries,
-                selected = options.audioBitrate,
-                optionText = { stringResource(R.string.bitrate_kbps, it.kbps) },
-                onSelect = { onOptionsChange(options.copy(audioBitrate = it)) },
-            )
         }
-        Button(onClick = onDownload, modifier = Modifier.fillMaxWidth()) {
-            Icon(painterResource(R.drawable.ic_download), null, Modifier.size(18.dp))
-            Text(stringResource(R.string.download), Modifier.padding(start = 8.dp))
+        FidyoButton(
+            stringResource(R.string.download),
+            onDownload,
+            Modifier.fillMaxWidth().padding(top = 10.dp),
+            icon = R.drawable.ic_download,
+        )
+    }
+}
+
+@Composable
+private fun QualityChoice(
+    format: MediaFormat,
+    info: MediaInfo,
+    options: DownloadOptions,
+    onOptionsChange: (DownloadOptions) -> Unit,
+) {
+    val resources = LocalResources.current
+    when (format) {
+        MediaFormat.MP4 -> ChoiceGroup(
+            label = stringResource(R.string.quality),
+            options = info.usefulQualities(),
+            selected = options.videoQuality,
+            optionText = { resources.qualityText(it) },
+            onSelect = { onOptionsChange(options.copy(videoQuality = it)) },
+        )
+        MediaFormat.MP3 -> ChoiceGroup(
+            label = stringResource(R.string.quality),
+            options = AudioBitrate.entries,
+            selected = options.audioBitrate,
+            optionText = { stringResource(R.string.bitrate_kbps, it.kbps) },
+            onSelect = { onOptionsChange(options.copy(audioBitrate = it)) },
+        )
+    }
+}
+
+/** Liggende video's boven de titel, staande ernaast. */
+@Composable
+private fun VideoSummary(info: MediaInfo, format: MediaFormat, sideBySide: Boolean) {
+    if (sideBySide) {
+        Row(
+            Modifier.fillMaxWidth().padding(bottom = 24.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Cover(info, format, 18.dp, Modifier.size(width = 126.dp, height = 224.dp))
+            Column(Modifier.weight(1f).padding(top = 5.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                VideoTexts(info, FidyoType.settingsSection)
+            }
+        }
+    } else {
+        val size = if (info.isPortrait) {
+            Modifier.size(width = 126.dp, height = 224.dp)
+        } else {
+            Modifier.fillMaxWidth().aspectRatio(16f / 9f)
+        }
+        Cover(info, format, 20.dp, size)
+        Column(Modifier.padding(top = 10.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            VideoTexts(info, FidyoType.title)
         }
     }
 }
 
-private fun Context.clipboardText(): String? =
+@Composable
+private fun VideoTexts(info: MediaInfo, titleStyle: TextStyle) {
+    // Bij TikTok en Instagram is de titel soms een heel bijschrift; Downloaden moet bereikbaar blijven.
+    Text(
+        info.title,
+        style = titleStyle,
+        color = MaterialTheme.colorScheme.onBackground,
+        maxLines = 7,
+        overflow = TextOverflow.Ellipsis,
+    )
+    if (info.uploader != null) {
+        Text(info.uploader, style = FidyoType.detail, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun Cover(info: MediaInfo, format: MediaFormat, radius: Dp, modifier: Modifier) {
+    Box(modifier) {
+        // Liggende en vierkante beelden blijven heel; staande vullen het smalle vlak.
+        val scale = if (info.isPortrait) ContentScale.Crop else ContentScale.Fit
+        Thumbnail(info.thumbnailUrl, format, radius, Modifier.fillMaxSize(), scale)
+        if (info.durationSeconds != null) {
+            Box(
+                Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(10.dp)
+                    .background(DurationBackground, RoundedCornerShape(7.dp))
+                    .defaultMinSize(minWidth = 48.dp, minHeight = 22.dp)
+                    .padding(horizontal = 6.dp, vertical = 3.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    formatDuration(info.durationSeconds.toLong()).padStart(5, '0'),
+                    style = FidyoType.label,
+                    color = DurationText,
+                )
+            }
+        }
+    }
+}
+
+private const val LARGE_TEXT = 1.3f
+
+private fun Context.clipboardText(): String =
     getSystemService(ClipboardManager::class.java).primaryClip
         ?.takeIf { it.itemCount > 0 }
         ?.getItemAt(0)
         ?.coerceToText(this)
         ?.toString()
+        .orEmpty()
 
 private fun Context.missingPermissions(): Array<String> = buildList {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) add(Manifest.permission.POST_NOTIFICATIONS)

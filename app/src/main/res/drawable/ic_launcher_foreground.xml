@@ -1,10 +1,20 @@
-<!-- Tijdelijk icoon tot het definitieve ontwerp er is. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M40,34h28v6h-21v11h17v6h-17v17h-7z" />
+    <group android:translateX="30.75" android:translateY="32.25" android:scaleX="1.5" android:scaleY="1.5">
+        <path
+            android:fillColor="#FF958CFF"
+            android:pathData="M0 10L8 4V23L0 29Z" />
+        <path
+            android:fillColor="#FFBCB5FF"
+            android:pathData="M0 21L8 16V23L0 29Z" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M0 10L7 0H31L24 10Z" />
+        <path
+            android:fillColor="#FFDDD9FF"
+            android:pathData="M0 21L6 13H24L18 21Z" />
+    </group>
 </vector>

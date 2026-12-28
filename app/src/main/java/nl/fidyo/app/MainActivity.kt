@@ -7,6 +7,8 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
@@ -100,23 +102,26 @@ class MainActivity : ComponentActivity() {
                 scope.launch { snackbar.showSnackbar(resources.getString(text)) }
             }
             BackHandler(enabled = tab != Tab.HOME) { tab = Tab.HOME }
-            FidyoScaffold(tab, onTab = { tab = it }, snackbar = snackbar) {
-                when (tab) {
-                    Tab.HOME -> HomeRoute(
-                        home,
-                        onMessage = ::message,
-                        onQueued = {
-                            scope.launch {
-                                val result = snackbar.showSnackbar(
-                                    resources.getString(R.string.added_to_queue),
-                                    resources.getString(R.string.view),
-                                )
-                                if (result == SnackbarResult.ActionPerformed) tab = Tab.DOWNLOADS
-                            }
-                        },
-                    )
-                    Tab.DOWNLOADS -> DownloadsRoute(downloads, ::message)
-                    Tab.SETTINGS -> SettingsRoute(settings, ::message)
+            FidyoScaffold(tab, onTab = { tab = it }, snackbar = snackbar) { padding ->
+                Crossfade(tab, animationSpec = tween(180), label = "scherm") { shown ->
+                    when (shown) {
+                        Tab.HOME -> HomeRoute(
+                            home,
+                            padding,
+                            onMessage = ::message,
+                            onQueued = {
+                                scope.launch {
+                                    val result = snackbar.showSnackbar(
+                                        resources.getString(R.string.added_to_queue),
+                                        resources.getString(R.string.view),
+                                    )
+                                    if (result == SnackbarResult.ActionPerformed) tab = Tab.DOWNLOADS
+                                }
+                            },
+                        )
+                        Tab.DOWNLOADS -> DownloadsRoute(downloads, padding, ::message, onNew = { tab = Tab.HOME })
+                        Tab.SETTINGS -> SettingsRoute(settings, padding, ::message)
+                    }
                 }
             }
         }

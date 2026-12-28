@@ -15,6 +15,7 @@ data class MediaInfo(
     val isLive: Boolean,
     /** Beschikbare beeldhoogtes (korte zijde), van hoog naar laag. Leeg als er geen beeld is. */
     val heights: List<Int>,
+    val isPortrait: Boolean = false,
 ) {
     /** Kwaliteiten die zin hebben: 1080p tonen heeft geen nut als de video maar 720p is. */
     fun usefulQualities(): List<VideoQuality> {
@@ -40,22 +41,20 @@ object MediaInfoParser {
         } catch (e: Exception) {
             throw FidyoException(FidyoError.OUTDATED, "Videogegevens niet leesbaar", e)
         }
-        val formats = (root["formats"] as? JsonArray).orEmpty().filterIsInstance<JsonObject>()
+        val sizes = (root["formats"] as? JsonArray).orEmpty().filterIsInstance<JsonObject>()
+            .filter { it.text("vcodec") != "none" }
+            .map { it.number("width")?.toInt() to it.number("height")?.toInt() }
         return MediaInfo(
             title = root.text("title") ?: root.text("id") ?: "Video",
             uploader = root.text("channel") ?: root.text("uploader") ?: root.text("creator"),
             durationSeconds = root.number("duration")?.toInt()?.takeIf { it > 0 },
             thumbnailUrl = root.text("thumbnail"),
             isLive = root.text("live_status") in setOf("is_live", "is_upcoming"),
-            heights = formats.filter { it.text("vcodec") != "none" }
-                .mapNotNull { format ->
-                    val height = format.number("height")?.toInt()
-                    val width = format.number("width")?.toInt()
-                    listOfNotNull(height, width).minOrNull()
-                }
+            heights = sizes.mapNotNull { (width, height) -> listOfNotNull(width, height).minOrNull() }
                 .filter { it > 0 }
                 .distinct()
                 .sortedDescending(),
+            isPortrait = sizes.any { (width, height) -> width != null && height != null && height > width },
         )
     }
 

@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -20,6 +21,7 @@ import nl.fidyo.app.core.LinkResult
 import nl.fidyo.app.core.MediaInfo
 import nl.fidyo.app.core.Platform
 import nl.fidyo.app.engine.UpdateResult
+import nl.fidyo.app.ui.messageRes
 
 sealed interface Preview {
     data object Empty : Preview
@@ -40,13 +42,35 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
     val updating = container.updater.updating
     private var loading: Job? = null
 
+    /** Het lopende werk stopt en een fout in de link verschijnt pas als het typen even stilvalt. */
     fun setText(text: String) {
         loading?.cancel()
         _state.update { it.copy(text = text, preview = Preview.Empty) }
+        val error = (LinkParser.parse(text) as? LinkResult.Invalid)?.error
+        if (text.isBlank() || error == null) return
+        loading = viewModelScope.launch {
+            delay(LINK_ERROR_DELAY_MS)
+            show(Preview.Failed(error))
+        }
     }
 
+    /** Vult het veld met de link uit [text]. Geeft false terug als er geen link in staat. */
+    fun paste(text: String): Boolean {
+        when (val result = LinkParser.parse(text)) {
+            is LinkResult.Valid -> setText(result.url)
+            is LinkResult.Invalid -> {
+                if (result.error == FidyoError.INVALID_LINK) return false
+                setText(text.trim())
+                loading?.cancel()
+                show(Preview.Failed(result.error))
+            }
+        }
+        return true
+    }
+
+    /** Een gedeelde link wordt meteen opgehaald. */
     fun open(text: String) {
-        setText(text)
+        if (!paste(text)) setText(text.trim())
         load()
     }
 
@@ -97,10 +121,14 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
         }
     }
 
-    fun updateAndRetry() {
+    fun updateAndRetry(onMessage: (Int) -> Unit) {
         viewModelScope.launch {
             val result = container.updater.update()
-            if (result == UpdateResult.UPDATED || result == UpdateResult.UP_TO_DATE) load()
+            if (result == UpdateResult.UPDATED || result == UpdateResult.UP_TO_DATE) {
+                load()
+            } else {
+                onMessage(result.messageRes)
+            }
         }
     }
 
@@ -108,5 +136,6 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
 
     private companion object {
         const val MAX_UPDATE_WAIT_MS = 60_000L
+        const val LINK_ERROR_DELAY_MS = 1_000L
     }
 }

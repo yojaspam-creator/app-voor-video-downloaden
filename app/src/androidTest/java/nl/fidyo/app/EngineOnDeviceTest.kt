@@ -1,6 +1,8 @@
 package nl.fidyo.app
 
+import android.app.NotificationManager
 import android.media.MediaMetadataRetriever
+import android.net.Uri
 import android.provider.MediaStore
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -9,14 +11,21 @@ import java.util.concurrent.ConcurrentLinkedQueue
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import nl.fidyo.app.core.DownloadOptions
 import nl.fidyo.app.core.DownloadProgress
 import nl.fidyo.app.core.FidyoError
 import nl.fidyo.app.core.FidyoException
 import nl.fidyo.app.core.MediaFormat
+import nl.fidyo.app.core.MediaInfo
+import nl.fidyo.app.core.Platform
 import nl.fidyo.app.core.Stage
+import nl.fidyo.app.data.DownloadStatus
 import nl.fidyo.app.data.MediaLibrary
 import nl.fidyo.app.data.SettingsRepository
 import nl.fidyo.app.engine.EngineGate
@@ -124,6 +133,27 @@ class EngineOnDeviceTest {
         assertTrue(System.currentTimeMillis() - start < 5000)
         folder.deleteRecursively()
         Unit
+    }
+
+    /** De hele keten in de echte app: wachtrij, achtergronddienst, melding, opslag en geschiedenis. */
+    @Test
+    fun wachtrijLooptViaDeAchtergronddienst() = runBlocking {
+        val queue = (context.applicationContext as FidyoApp).container.queue
+        val title = "FIDYO dienst ${System.currentTimeMillis()}"
+        val info = MediaInfo(title, null, 6, null, false, listOf(720))
+        withContext(Dispatchers.Main) {
+            queue.enqueue("$server/clip.mp4", Platform.YOUTUBE, info, DownloadOptions())
+        }
+        val notifications = context.getSystemService(NotificationManager::class.java)
+        withTimeout(60_000) { while (notifications.activeNotifications.none { it.isOngoing }) delay(200) }
+        val result = withTimeout(600_000) {
+            queue.downloads.mapNotNull { list -> list.firstOrNull { it.title == title && !it.isActive } }.first()
+        }
+        assertEquals("fout: ${result.error}", DownloadStatus.DONE, result.status)
+        assertTrue(library.exists(Uri.parse(result.fileUri)))
+        withTimeout(60_000) { while (notifications.activeNotifications.any { it.isOngoing }) delay(200) }
+        assertTrue(queue.remove(result, deleteFile = true))
+        assertTrue(!library.exists(Uri.parse(result.fileUri)))
     }
 
     @Test

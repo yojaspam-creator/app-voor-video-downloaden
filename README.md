@@ -1,1 +1,51 @@
-# app-voor-video-downloaden
+# FIDYO
+
+Android-app om video's van YouTube, TikTok en Instagram via een link op te slaan als MP4 of MP3.
+Alles draait op de telefoon zelf: geen server, account, advertenties of tracking.
+
+## Installeren
+
+Download de APK bij **Actions**, open de nieuwste run en kies onder *Artifacts*:
+
+- `FIDYO-arm64`: voor vrijwel elke telefoon vanaf ongeveer 2017.
+- `FIDYO-universeel`: werkt op alle toestellen, maar is ruim twee keer zo groot.
+
+Vereist Android 8.0 of hoger.
+
+## Bouwen en testen
+
+```sh
+./gradlew assembleRelease      # APK's in app/build/outputs/apk/release
+./gradlew testDebugUnitTest    # tests; schermafbeeldingen in app/build/schermen
+```
+
+De echte downloadmotor testen op een emulator, met een map waarin `clip.mp4` en het officiële
+bestand `yt-dlp` staan:
+
+```sh
+python3 tools/testserver.py MAP
+./gradlew connectedDebugAndroidTest
+```
+
+## Opbouw
+
+| Map | Inhoud |
+|---|---|
+| `core` | Linkherkenning, formaatkeuze, foutmeldingen en voortgang; zonder Android-code |
+| `engine` | yt-dlp uitvoeren en bijwerken |
+| `download` | Wachtrij, achtergronddienst en meldingen |
+| `data` | Geschiedenis, instellingen en opslag in Download/FIDYO |
+| `ui` | Schermen; kleuren staan in `ui/theme`, herbruikbare onderdelen in `ui/components` |
+
+## Ondertekenen
+
+Zonder instellingen gebruikt de build de testsleutel in `signing/`. Die is openbaar en alleen voor
+eigen gebruik. Voor publicatie stel je in GitHub de secrets `FIDYO_KEYSTORE_BASE64`,
+`FIDYO_KEYSTORE_PASSWORD`, `FIDYO_KEY_ALIAS` en `FIDYO_KEY_PASSWORD` in.
+
+## Licentie
+
+GPL-3.0, zie [LICENSE](LICENSE). Dat is verplicht, omdat FIDYO de GPL-library
+[youtubedl-android](https://github.com/yausername/youtubedl-android) gebruikt. De app bevat verder
+yt-dlp, FFmpeg, Python en QuickJS. De werking is geïnspireerd op
+[Seal](https://github.com/JunkFood02/Seal); er is geen code of vormgeving van Seal overgenomen.

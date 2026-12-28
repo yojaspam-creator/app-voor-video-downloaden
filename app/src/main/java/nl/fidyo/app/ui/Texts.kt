@@ -1,0 +1,94 @@
+package nl.fidyo.app.ui
+
+import android.content.res.Resources
+import androidx.annotation.StringRes
+import java.util.Locale
+import kotlin.math.roundToInt
+import nl.fidyo.app.R
+import nl.fidyo.app.core.DownloadOptions
+import nl.fidyo.app.core.DownloadProgress
+import nl.fidyo.app.core.FidyoError
+import nl.fidyo.app.core.MediaFormat
+import nl.fidyo.app.core.Stage
+import nl.fidyo.app.core.VideoQuality
+import nl.fidyo.app.engine.UpdateResult
+
+@get:StringRes
+val FidyoError?.messageRes: Int
+    get() = when (this) {
+        FidyoError.INVALID_LINK -> R.string.error_invalid_link
+        FidyoError.UNSUPPORTED_SITE -> R.string.error_unsupported_site
+        FidyoError.NOT_A_SINGLE_VIDEO -> R.string.error_not_a_single_video
+        FidyoError.NO_INTERNET -> R.string.error_no_internet
+        FidyoError.MOBILE_DATA_OFF -> R.string.error_mobile_data_off
+        FidyoError.PRIVATE_VIDEO -> R.string.error_private_video
+        FidyoError.VIDEO_UNAVAILABLE -> R.string.error_video_unavailable
+        FidyoError.LOGIN_REQUIRED -> R.string.error_login_required
+        FidyoError.BOT_CHECK -> R.string.error_bot_check
+        FidyoError.GEO_BLOCKED -> R.string.error_geo_blocked
+        FidyoError.LIVE_STREAM -> R.string.error_live_stream
+        FidyoError.NO_VIDEO -> R.string.error_no_video
+        FidyoError.DRM_PROTECTED -> R.string.error_drm_protected
+        FidyoError.RATE_LIMITED -> R.string.error_rate_limited
+        FidyoError.NO_SPACE -> R.string.error_no_space
+        FidyoError.STORAGE_PERMISSION -> R.string.error_storage_permission
+        FidyoError.SAVE_FAILED -> R.string.error_save_failed
+        FidyoError.OUTDATED -> R.string.error_outdated
+        FidyoError.INTERRUPTED -> R.string.error_interrupted
+        FidyoError.UNKNOWN, null -> R.string.error_unknown
+    }
+
+@get:StringRes
+val UpdateResult.messageRes: Int
+    get() = when (this) {
+        UpdateResult.UPDATED -> R.string.update_done
+        UpdateResult.UP_TO_DATE -> R.string.update_current
+        UpdateResult.BUSY -> R.string.update_busy
+        UpdateResult.FAILED -> R.string.update_failed
+    }
+
+fun Resources.progressText(progress: DownloadProgress): String {
+    val stage = getString(
+        when (progress.stage) {
+            Stage.PREPARING -> R.string.stage_preparing
+            Stage.VIDEO -> R.string.stage_video
+            Stage.AUDIO -> R.string.stage_audio
+            Stage.PROCESSING -> R.string.stage_processing
+            Stage.SAVING -> R.string.stage_saving
+        },
+    )
+    return listOfNotNull(
+        stage,
+        progress.fraction?.let { getString(R.string.progress_percent, (it * 100).roundToInt()) },
+        progress.bytesPerSecond?.let { getString(R.string.progress_speed, formatBytes(it)) },
+        progress.etaSeconds?.let { getString(R.string.progress_eta, formatDuration(it)) },
+    ).joinToString(" · ")
+}
+
+fun Resources.optionsText(options: DownloadOptions): String = when (options.format) {
+    MediaFormat.MP4 -> "MP4 · ${qualityText(options.videoQuality)}"
+    MediaFormat.MP3 -> "MP3 · ${getString(R.string.bitrate_kbps, options.audioBitrate.kbps)}"
+}
+
+fun Resources.qualityText(quality: VideoQuality): String =
+    quality.maxHeight?.let { getString(R.string.quality_height, it) } ?: getString(R.string.quality_best)
+
+fun formatDuration(totalSeconds: Long): String {
+    val hours = totalSeconds / 3600
+    val minutes = totalSeconds / 60 % 60
+    val seconds = totalSeconds % 60
+    return if (hours > 0) {
+        String.format(Locale.ROOT, "%d:%02d:%02d", hours, minutes, seconds)
+    } else {
+        String.format(Locale.ROOT, "%d:%02d", minutes, seconds)
+    }
+}
+
+fun formatBytes(bytes: Long): String {
+    val dutch = Locale.forLanguageTag("nl")
+    return when {
+        bytes >= 1_000_000_000 -> String.format(dutch, "%.1f GB", bytes / 1e9)
+        bytes >= 1_000_000 -> String.format(dutch, "%.1f MB", bytes / 1e6)
+        else -> String.format(dutch, "%d kB", bytes / 1000)
+    }
+}

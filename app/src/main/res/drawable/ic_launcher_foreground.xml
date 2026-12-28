@@ -1,0 +1,10 @@
+<!-- Tijdelijk icoon tot het definitieve ontwerp er is. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M40,34h28v6h-21v11h17v6h-17v17h-7z" />
+</vector>

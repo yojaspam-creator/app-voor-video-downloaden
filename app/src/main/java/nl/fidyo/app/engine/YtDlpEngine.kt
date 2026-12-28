@@ -1,0 +1,97 @@
+package nl.fidyo.app.engine
+
+import android.content.Context
+import com.yausername.ffmpeg.FFmpeg
+import com.yausername.youtubedl_android.YoutubeDL
+import com.yausername.youtubedl_android.YoutubeDLException
+import com.yausername.youtubedl_android.YoutubeDLRequest
+import java.io.File
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runInterruptible
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import nl.fidyo.app.core.DownloadOptions
+import nl.fidyo.app.core.DownloadProgress
+import nl.fidyo.app.core.ErrorClassifier
+import nl.fidyo.app.core.FidyoError
+import nl.fidyo.app.core.FidyoException
+import nl.fidyo.app.core.MediaInfo
+import nl.fidyo.app.core.MediaInfoParser
+import nl.fidyo.app.core.ProgressParser
+import nl.fidyo.app.core.YtDlpArguments
+
+/** Voert yt-dlp uit op het toestel zelf, met de meegeleverde Python, ffmpeg en QuickJS. */
+class YtDlpEngine(private val context: Context, private val gate: EngineGate) : MediaEngine {
+    private val initLock = Mutex()
+    private var ready = false
+
+    /** Pakt bij de eerste start Python en ffmpeg uit; dat duurt enkele seconden. */
+    suspend fun prepare() = initLock.withLock {
+        if (ready) return@withLock
+        withContext(Dispatchers.IO) {
+            guarded {
+                YoutubeDL.getInstance().init(context)
+                FFmpeg.getInstance().init(context)
+            }
+        }
+        ready = true
+    }
+
+    override suspend fun fetchInfo(url: String): MediaInfo {
+        prepare()
+        return gate.use { MediaInfoParser.parse(run(url, YtDlpArguments.info())) }
+    }
+
+    override suspend fun download(
+        url: String,
+        options: DownloadOptions,
+        directory: File,
+        onProgress: (DownloadProgress) -> Unit,
+    ): File {
+        prepare()
+        withContext(Dispatchers.IO) { directory.mkdirs() }
+        gate.use {
+            run(url, YtDlpArguments.download(options, directory.absolutePath)) { line ->
+                ProgressParser.parse(line)?.let(onProgress)
+            }
+        }
+        return directory.resolve("media.${options.format.extension}").takeIf { it.length() > 0 }
+            ?: throw FidyoException(FidyoError.UNKNOWN, "yt-dlp leverde geen bestand op")
+    }
+
+    /** Controleert of de geïnstalleerde yt-dlp echt start. */
+    suspend fun installedVersion(): String {
+        prepare()
+        return runWithoutUrl("--version").trim()
+    }
+
+    private suspend fun runWithoutUrl(option: String) = execute(YoutubeDLRequest(emptyList<String>()).addOption(option))
+
+    private suspend fun run(url: String, arguments: List<String>, onLine: ((String) -> Unit)? = null) =
+        execute(YoutubeDLRequest(url).addCommands(arguments), onLine)
+
+    /** Annuleren van de coroutine onderbreekt de thread, waarna de library het proces stopt. */
+    private suspend fun execute(request: YoutubeDLRequest, onLine: ((String) -> Unit)? = null): String =
+        runInterruptible(Dispatchers.IO) {
+            guarded {
+                val callback = onLine?.let { handler -> { _: Float, _: Long, line: String -> handler(line) } }
+                YoutubeDL.getInstance().execute(request, null, callback).out
+            }
+        }
+
+    private inline fun <T> guarded(block: () -> T): T = try {
+        block()
+    } catch (e: InterruptedException) {
+        throw e
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: FidyoException) {
+        throw e
+    } catch (e: YoutubeDLException) {
+        throw FidyoException(ErrorClassifier.classify(e.message.orEmpty()), e.message, e)
+    } catch (e: Exception) {
+        throw FidyoException(FidyoError.UNKNOWN, e.message, e)
+    }
+}

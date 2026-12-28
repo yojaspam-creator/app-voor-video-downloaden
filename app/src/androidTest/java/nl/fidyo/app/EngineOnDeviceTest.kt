@@ -9,6 +9,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
 import java.util.concurrent.ConcurrentLinkedQueue
+import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
@@ -55,7 +56,8 @@ class EngineOnDeviceTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private val server = InstrumentationRegistry.getArguments().getString("server", "http://10.0.2.2:8123")
     private val gate = EngineGate()
-    private val engine = YtDlpEngine(context, gate)
+    // Een emulator zonder hardwareversnelling doet minuten over het starten van yt-dlp.
+    private val engine = YtDlpEngine(context, gate, stalledAfter = 10.minutes)
     private val library = MediaLibrary(context)
 
     private fun download(format: MediaFormat, check: (File, Collection<DownloadProgress>) -> Unit) = runBlocking {

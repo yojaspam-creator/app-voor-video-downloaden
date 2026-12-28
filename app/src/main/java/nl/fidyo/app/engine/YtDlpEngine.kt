@@ -8,9 +8,11 @@ import com.yausername.youtubedl_android.YoutubeDL
 import com.yausername.youtubedl_android.YoutubeDLException
 import com.yausername.youtubedl_android.YoutubeDLRequest
 import java.io.File
-import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.abs
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.nanoseconds
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -39,7 +41,12 @@ import nl.fidyo.app.core.Trim
 import nl.fidyo.app.core.YtDlpArguments
 
 /** Voert yt-dlp uit op het toestel zelf, met de meegeleverde Python, ffmpeg en QuickJS. */
-class YtDlpEngine(private val context: Context, private val gate: EngineGate) : MediaEngine {
+class YtDlpEngine(
+    private val context: Context,
+    private val gate: EngineGate,
+    /** Zo lang mag het ophalen van een los stuk stilstaan. */
+    private val stalledAfter: Duration = 60.seconds,
+) : MediaEngine {
     private val initLock = Mutex()
     private var ready = false
     private val folder = File(context.noBackupFilesDir, "${YoutubeDL.baseName}/${YoutubeDL.ytdlpDirName}")
@@ -140,32 +147,34 @@ class YtDlpEngine(private val context: Context, private val gate: EngineGate) : 
         val lastMove = AtomicLong(System.nanoTime())
         var fraction = 0f
         val finished = try {
-            coroutineScope {
-                val work = async {
-                    gate.use {
+            gate.use {
+                coroutineScope {
+                    lastMove.set(System.nanoTime())
+                    val work = async {
                         run(url, YtDlpArguments.downloadPart(options, trim, folder.absolutePath, item)) { line ->
                             val part = ProgressParser.parsePart(line, trim)
-                            if (part != null && part > fraction) {
+                            val moved = part != null && part > fraction
+                            if (moved) {
                                 fraction = part
                                 onProgress(DownloadProgress(stage, part))
                             }
                             // ffmpeg blijft ook regels schrijven als er niets meer binnenkomt.
-                            if (part == fraction || !line.contains('=')) lastMove.set(System.nanoTime())
+                            if (moved || !line.contains('=')) lastMove.set(System.nanoTime())
                         }
                     }
-                }
-                val watch = launch {
-                    while (System.nanoTime() - lastMove.get() < STALLED_NANOS) delay(1000)
-                    work.cancel()
-                }
-                try {
-                    work.await()
-                    true
-                } catch (e: CancellationException) {
-                    ensureActive()
-                    false
-                } finally {
-                    watch.cancel()
+                    val watch = launch {
+                        while ((System.nanoTime() - lastMove.get()).nanoseconds < stalledAfter) delay(1000)
+                        work.cancel()
+                    }
+                    try {
+                        work.await()
+                        true
+                    } catch (e: CancellationException) {
+                        ensureActive()
+                        false
+                    } finally {
+                        watch.cancel()
+                    }
                 }
             }
         } catch (e: FidyoException) {
@@ -237,6 +246,5 @@ class YtDlpEngine(private val context: Context, private val gate: EngineGate) : 
     private companion object {
         const val TAG = "YtDlpEngine"
         const val PART_TOLERANCE_MS = 1500
-        val STALLED_NANOS: Long = TimeUnit.SECONDS.toNanos(60)
     }
 }

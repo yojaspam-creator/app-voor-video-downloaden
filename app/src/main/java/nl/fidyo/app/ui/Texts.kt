@@ -30,6 +30,7 @@ val FidyoError?.messageRes: Int
         FidyoError.GEO_BLOCKED -> R.string.error_geo_blocked
         FidyoError.LIVE_STREAM -> R.string.error_live_stream
         FidyoError.NO_VIDEO -> R.string.error_no_video
+        FidyoError.NO_AUDIO -> R.string.error_no_audio
         FidyoError.DRM_PROTECTED -> R.string.error_drm_protected
         FidyoError.RATE_LIMITED -> R.string.error_rate_limited
         FidyoError.NO_SPACE -> R.string.error_no_space

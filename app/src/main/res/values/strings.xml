@@ -205,6 +205,7 @@
     <string name="error_geo_blocked">Deze video is niet beschikbaar in jouw land.</string>
     <string name="error_live_stream">Livestreams en geplande video\'s kunnen pas na afloop worden gedownload.</string>
     <string name="error_no_video">Er zit geen video of foto in dit bericht die FIDYO kan ophalen.</string>
+    <string name="error_no_audio">Deze video heeft geen geluid. Kies Video (MP4) om hem te bewaren.</string>
     <string name="error_drm_protected">Deze video is beveiligd met DRM en kan niet worden gedownload.</string>
     <string name="error_rate_limited">Er zijn te veel verzoeken gedaan. Wacht een paar minuten en probeer het opnieuw.</string>
     <string name="error_no_space">Er is te weinig opslagruimte. Maak ruimte vrij en probeer het opnieuw.</string>

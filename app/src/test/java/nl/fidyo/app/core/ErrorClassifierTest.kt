@@ -67,6 +67,7 @@ class ErrorClassifierTest {
     fun `overige inhoudsfouten`() {
         check(FidyoError.INVALID_LINK, "ERROR: Unsupported URL: https://voorbeeld.nl")
         check(FidyoError.NO_VIDEO, "ERROR: [Instagram] a: There is no video in this post")
+        check(FidyoError.NO_AUDIO, "ERROR: Postprocessing: WARNING: unable to obtain file audio codec with ffprobe")
         check(FidyoError.DRM_PROTECTED, "ERROR: [youtube] abc: This video is DRM protected")
         check(FidyoError.LIVE_STREAM, "ERROR: [youtube] abc: This live event will begin in 3 hours.")
         check(

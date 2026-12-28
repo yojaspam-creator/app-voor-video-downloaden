@@ -22,6 +22,7 @@ object ErrorClassifier {
                 "registered users|empty media response|cookies",
         ),
         FidyoError.NO_VIDEO to rx("there is no video in this post|no video could be found|no video formats found"),
+        FidyoError.NO_AUDIO to rx("unable to obtain file audio codec"),
         FidyoError.VIDEO_UNAVAILABLE to rx(
             "video unavailable|video (is )?not available|no longer available|has been removed|been terminated|" +
                 "content is unreachable|page not found|http error 404|http error 410|video is unavailable|" +

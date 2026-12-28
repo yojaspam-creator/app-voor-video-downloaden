@@ -14,6 +14,7 @@ enum class FidyoError {
     GEO_BLOCKED,
     LIVE_STREAM,
     NO_VIDEO,
+    NO_AUDIO,
     DRM_PROTECTED,
     RATE_LIMITED,
     NO_SPACE,
@@ -31,7 +32,7 @@ enum class FidyoError {
     val isDefinitive: Boolean
         get() = this in setOf(
             PRIVATE_VIDEO, VIDEO_UNAVAILABLE, LOGIN_REQUIRED, BOT_CHECK, GEO_BLOCKED,
-            LIVE_STREAM, DRM_PROTECTED, RATE_LIMITED, NO_SPACE,
+            LIVE_STREAM, NO_AUDIO, DRM_PROTECTED, RATE_LIMITED, NO_SPACE,
         )
 
     /** De link zelf klopt niet; opnieuw proberen heeft dan geen zin. */

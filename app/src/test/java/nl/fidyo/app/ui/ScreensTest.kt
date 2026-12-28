@@ -33,7 +33,9 @@ import coil3.annotation.ExperimentalCoilApi
 import coil3.compose.AsyncImagePreviewHandler
 import coil3.compose.LocalAsyncImagePreviewHandler
 import java.io.File
+import nl.fidyo.app.R
 import nl.fidyo.app.core.AudioBitrate
+import nl.fidyo.app.data.ThemeMode
 import nl.fidyo.app.ui.home.TagDialog
 import nl.fidyo.app.core.MediaCollection
 import nl.fidyo.app.core.CollectionItem
@@ -69,6 +71,7 @@ import nl.fidyo.app.ui.settings.SettingsScreen
 import nl.fidyo.app.ui.share.ShareSheet
 import nl.fidyo.app.ui.theme.FidyoTheme
 import nl.fidyo.app.ui.update.UpdateBanner
+import nl.fidyo.app.ui.update.UpdatesState
 import nl.fidyo.app.update.AppRelease
 import nl.fidyo.app.update.AppUpdate
 import org.junit.Assert.assertEquals
@@ -441,19 +444,51 @@ class ScreensTest {
         assertEquals(listOf("bestand", "lijst", "niets"), chosen)
     }
 
+    private fun showSettings(
+        settings: Settings = Settings(ytDlpVersion = "2026.12.12"),
+        updates: UpdatesState = UpdatesState(current = true),
+        actions: SettingsActions = SettingsActions(),
+    ) = show(Tab.SETTINGS) { SettingsScreen(settings, updates, it, actions) }
+
+    private fun saveSheet(name: String) = save(name) { ShadowDialog.getLatestDialog().window!!.decorView }
+
     @Test
-    fun `instellingen`() {
+    fun `instellingen passen op één scherm`() {
         var mobile: Boolean? = null
-        var updates = 0
-        val actions = SettingsActions(mobileData = { mobile = it }, update = { updates++ })
-        show(Tab.SETTINGS) { SettingsScreen(Settings(ytDlpVersion = "2026.12.12"), false, false, it, actions) }
-        save("12-instellingen-boven")
-        compose.onNodeWithText("Mobiel netwerk gebruiken").performScrollTo().assertIsOn().performClick()
+        showSettings(actions = SettingsActions(mobileData = { mobile = it }))
+        save("12-instellingen")
+        assertFullyVisible("Designed by Youssef Ja")
+        compose.onNodeWithText("720p").assertDoesNotExist()
+        compose.onNodeWithText("Mobiel netwerk").assertIsOn().performClick()
         assertEquals(false, mobile)
-        compose.onNodeWithText("yt-dlp bijwerken").performScrollTo().performClick()
-        assertEquals(1, updates)
-        compose.onNodeWithText("Designed by Youssef Ja").performScrollTo().assertIsDisplayed()
-        save("13-instellingen-onder")
+        compose.onNodeWithText("Over FIDYO").performClick()
+        compose.onNodeWithText("GPL-3.0", substring = true).assertIsDisplayed()
+        saveSheet("13-over")
+    }
+
+    @Test
+    fun `thema kiezen`() {
+        var theme: ThemeMode? = null
+        var dynamic: Boolean? = null
+        showSettings(actions = SettingsActions(theme = { theme = it }, dynamicColor = { dynamic = it }))
+        compose.onNodeWithText("Thema").performClick()
+        saveSheet("42-thema")
+        compose.onNodeWithText("Kleuren van je achtergrond").performClick()
+        compose.onNodeWithText("Donker").performClick()
+        assertEquals(ThemeMode.DARK, theme)
+        assertEquals(true, dynamic)
+        compose.onNodeWithText("Donker").assertDoesNotExist()
+    }
+
+    @Test
+    fun `zoeken naar updates`() {
+        var searches = 0
+        showSettings(actions = SettingsActions(checkUpdates = { searches++ }))
+        compose.onNodeWithText("Bijgewerkt").assertIsDisplayed()
+        compose.onNodeWithText("Updates").performClick()
+        saveSheet("43-updates")
+        compose.onNodeWithText("Zoeken naar updates").performClick()
+        assertEquals(1, searches)
     }
 
     @Test
@@ -553,24 +588,27 @@ class ScreensTest {
     }
 
     @Test
-    fun `nieuwe versie bovenaan instellingen`() {
+    fun `nieuwe versie bij instellingen`() {
         var started = 0
-        val update = AppUpdate(AppRelease("0.7.0", "Sneller en preciezer knippen.", "u", 65_000_000, null))
-        show(Tab.SETTINGS) {
-            SettingsScreen(Settings(), false, false, it, SettingsActions(updateApp = { started++ }), update)
-        }
-        save("41-update-instellingen")
+        val update = AppUpdate(AppRelease("0.8.0", "Sneller en preciezer knippen.", "u", 65_000_000, null))
+        showSettings(updates = UpdatesState(update), actions = SettingsActions(updateApp = { started++ }))
+        compose.onNodeWithText("0.8.0 klaar").performClick()
+        saveSheet("41-update-instellingen")
+        compose.onNodeWithText("Zoeken naar updates").assertDoesNotExist()
         compose.onNodeWithText("Bijwerken").performClick()
         assertEquals(1, started)
-        compose.onNodeWithText("Zoeken naar updates").assertDoesNotExist()
     }
 
     @Test
     fun `standaardkeuze aanpassen`() {
         val chosen = mutableListOf<DownloadOptions>()
-        show(Tab.SETTINGS) { SettingsScreen(Settings(), false, false, it, SettingsActions(defaults = { chosen += it })) }
+        showSettings(actions = SettingsActions(defaults = { chosen += it }))
+        compose.onNodeWithText("Videokwaliteit").performClick()
+        saveSheet("44-kwaliteit")
         compose.onNodeWithText("720p").performClick()
+        compose.onNodeWithText("Formaat").performClick()
         compose.onNodeWithText("Audio (MP3)").performClick()
+        compose.onNodeWithText("Audiokwaliteit").performClick()
         compose.onNodeWithText("128 kbps").performClick()
         val expected = listOf(
             DownloadOptions(videoQuality = VideoQuality.P720),
@@ -581,18 +619,19 @@ class ScreensTest {
     }
 
     @Test
+    @Config(qualifiers = "w320dp-h640dp-xhdpi", fontScale = 2f)
     fun `instellingen bij grote letters`() {
-        RuntimeEnvironment.setFontScale(1.45f)
-        show(Tab.SETTINGS) { SettingsScreen(Settings(ytDlpVersion = "2026.12.12"), true, false, it, SettingsActions()) }
+        showSettings(updates = UpdatesState(checking = true))
         save("19-instellingen-grote-tekst")
-        compose.onNodeWithText("Bezig met bijwerken…").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Bezig…").performScrollTo().assertIsDisplayed()
     }
 
     @Test
     fun `mislukte update blijft zichtbaar`() {
-        show(Tab.SETTINGS) { SettingsScreen(Settings(), false, true, it, SettingsActions()) }
-        compose.onNodeWithText("Bijwerken mislukt.", substring = true).performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("Opnieuw proberen").performScrollTo().assertIsDisplayed()
+        showSettings(updates = UpdatesState(message = R.string.updates_check_failed, failed = true))
+        compose.onNodeWithText("Mislukt").performClick()
+        compose.onNodeWithText("Zoeken mislukt.", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Opnieuw proberen").assertIsDisplayed()
     }
 
     @Test

@@ -117,8 +117,7 @@ class MainActivity : ComponentActivity() {
                 onTab = ::open,
                 snackbar = snackbar,
                 banner = {
-                    // Bij Instellingen staat dezelfde update al op de pagina.
-                    update?.takeIf { it.busy || it.release.version != dismissed }?.takeIf { tab != Tab.SETTINGS }?.let {
+                    update?.takeIf { it.busy || it.release.version != dismissed }?.let {
                         UpdateBanner(it, container.appUpdater::start, onDismiss = { dismissed = it.release.version })
                     }
                 },
@@ -127,7 +126,7 @@ class MainActivity : ComponentActivity() {
                     when (shown) {
                         Tab.HOME -> HomeRoute(home, downloads, padding, ::message, onShowDownloads = { tab = Tab.DOWNLOADS })
                         Tab.DOWNLOADS -> DownloadsRoute(downloads, padding, ::message, onNew = { open(Tab.HOME) })
-                        Tab.SETTINGS -> SettingsRoute(settings, padding, ::message)
+                        Tab.SETTINGS -> SettingsRoute(settings, padding)
                     }
                 }
             }

@@ -17,8 +17,8 @@ android {
         applicationId = "nl.fidyo.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 7
-        versionName = "0.7.0"
+        versionCode = 8
+        versionName = "0.7.1"
         // Voor een kopie van FIDYO in een ander project: -PupdateUrl=…
         val updateUrl = providers.gradleProperty("updateUrl")
             .getOrElse("https://github.com/yojaspam-creator/app-voor-video-downloaden/releases/latest/download/update.json")

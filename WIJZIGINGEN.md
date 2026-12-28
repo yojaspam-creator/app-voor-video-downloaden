@@ -2,6 +2,9 @@
 
 De tekst onder een versienummer staat ook in de app zodra die versie klaarstaat.
 
+## 0.7.1
+De instellingen staan nu overzichtelijk in één lijst.
+
 ## 0.7.0
 Sneller en preciezer knippen, drie downloads tegelijk, afspeellijsten, Instagram-posts met meerdere video's of foto's, en zelf titel, artiest en hoes van een MP3 kiezen.
 

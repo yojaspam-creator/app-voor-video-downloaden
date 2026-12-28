@@ -43,6 +43,11 @@ class AppUpdater(
     private val _update = MutableStateFlow<AppUpdate?>(null)
     val update: StateFlow<AppUpdate?> = _update.asStateFlow()
 
+    private val _current = MutableStateFlow(false)
+
+    /** Waar zodra bij het zoeken bleek dat dit de nieuwste versie is. */
+    val current: StateFlow<Boolean> = _current.asStateFlow()
+
     suspend fun check(): CheckResult {
         if (_update.value?.busy == true) return CheckResult.AVAILABLE
         val release = try {
@@ -55,8 +60,10 @@ class AppUpdater(
         }
         if (release == null || !AppRelease.isNewer(release.version, currentVersion)) {
             _update.value = null
+            _current.value = true
             return CheckResult.UP_TO_DATE
         }
+        _current.value = false
         // Alleen bij een andere versie: anders zou een lopende installatie of foutmelding verdwijnen.
         if (_update.value?.release != release) _update.value = AppUpdate(release)
         return CheckResult.AVAILABLE

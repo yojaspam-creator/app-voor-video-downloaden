@@ -23,7 +23,6 @@ import nl.fidyo.app.BuildConfig
 import nl.fidyo.app.R
 import nl.fidyo.app.ui.components.ButtonKind
 import nl.fidyo.app.ui.components.FidyoButton
-import nl.fidyo.app.ui.components.FidyoCard
 import nl.fidyo.app.ui.components.IconAction
 import nl.fidyo.app.ui.components.ProgressTrack
 import nl.fidyo.app.ui.formatBytes
@@ -65,50 +64,78 @@ fun UpdateBanner(update: AppUpdate, onStart: () -> Unit, onDismiss: () -> Unit) 
     }
 }
 
-/** Versie van FIDYO met een knop om te zoeken of bij te werken. */
+/** FIDYO en de downloader worden met één knop bijgewerkt. */
+data class UpdatesState(
+    val app: AppUpdate? = null,
+    val checking: Boolean = false,
+    /** Of bij de laatste controle bleek dat dit de nieuwste versie is. */
+    val current: Boolean = false,
+    /** Uitkomst van de laatste zoekactie. */
+    @param:StringRes val message: Int? = null,
+    val failed: Boolean = false,
+)
+
+/** Korte stand voor in de lijst met instellingen. */
 @Composable
-fun UpdateCard(update: AppUpdate?, checking: Boolean, onCheck: () -> Unit, onStart: () -> Unit) {
+fun UpdatesState.summary(): String = when {
+    checking || app?.busy == true -> stringResource(R.string.updates_busy)
+    app != null -> stringResource(R.string.updates_ready, app.release.version)
+    failed -> stringResource(R.string.updates_failed)
+    current -> stringResource(R.string.updates_current)
+    else -> BuildConfig.VERSION_NAME
+}
+
+@Composable
+fun UpdateDetails(state: UpdatesState, downloaderVersion: String?, onCheck: () -> Unit, onStart: () -> Unit) {
     val colors = MaterialTheme.colorScheme
-    FidyoCard {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    val update = state.app
+    val problem = update?.problem != null || (update == null && state.failed)
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            if (update == null) {
+                stringResource(R.string.about_version, BuildConfig.VERSION_NAME)
+            } else {
+                stringResource(R.string.app_update_ready, update.release.version)
+            },
+            style = FidyoType.cardTitle,
+            color = colors.onSurface,
+        )
+        Text(
+            when {
+                update != null -> update.statusText() ?: update.release.notes
+                state.checking -> stringResource(R.string.updates_searching)
+                else -> stringResource(state.message ?: R.string.updates_hint)
+            },
+            style = FidyoType.detail,
+            color = if (problem) colors.error else colors.onSurfaceVariant,
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        )
+        if (downloaderVersion != null) {
             Text(
-                if (update == null) {
-                    stringResource(R.string.about_version, BuildConfig.VERSION_NAME)
-                } else {
-                    stringResource(R.string.app_update_ready, update.release.version)
-                },
-                style = FidyoType.cardTitle,
-                color = colors.onSurface,
-            )
-            Text(
-                update?.statusText()
-                    ?: update?.release?.notes?.takeIf { it.isNotEmpty() }
-                    ?: stringResource(R.string.app_update_hint),
-                style = FidyoType.detail,
-                color = if (update?.problem == null) colors.onSurfaceVariant else colors.error,
-                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-            )
-            if (update?.busy == true || checking) {
-                ProgressTrack(update?.fraction, Modifier.padding(vertical = 6.dp), height = 6.dp)
-            }
-            val size = update?.release?.size?.takeIf { it > 0 }?.let { stringResource(R.string.approximate_size, formatBytes(it)) }
-            FidyoButton(
-                stringResource(
-                    when {
-                        update == null -> R.string.app_update_check
-                        update.problem != null -> R.string.retry
-                        else -> R.string.app_update_start
-                    },
-                ),
-                if (update == null) onCheck else onStart,
-                Modifier.fillMaxWidth().padding(top = 6.dp),
-                kind = if (update == null) ButtonKind.TONAL else ButtonKind.PRIMARY,
-                enabled = update?.busy != true && !checking,
-                minHeight = 50.dp,
-                radius = 16.dp,
-                detail = size,
+                stringResource(R.string.downloader_version, downloaderVersion),
+                style = FidyoType.hint,
+                color = colors.onSurfaceVariant,
             )
         }
+        if (update?.busy == true || state.checking) {
+            ProgressTrack(update?.fraction, Modifier.padding(vertical = 6.dp), height = 6.dp)
+        }
+        FidyoButton(
+            stringResource(
+                when {
+                    problem -> R.string.retry
+                    update == null -> R.string.app_update_check
+                    else -> R.string.app_update_start
+                },
+            ),
+            if (update == null) onCheck else onStart,
+            Modifier.fillMaxWidth().padding(top = 8.dp),
+            kind = if (update == null) ButtonKind.TONAL else ButtonKind.PRIMARY,
+            enabled = update?.busy != true && !state.checking,
+            minHeight = 50.dp,
+            radius = 16.dp,
+            detail = update?.release?.size?.takeIf { it > 0 }?.let { stringResource(R.string.approximate_size, formatBytes(it)) },
+        )
     }
 }
 

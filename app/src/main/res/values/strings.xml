@@ -138,24 +138,14 @@
     <string name="no_app">Er is geen app gevonden die dit bestand kan openen.</string>
 
     <!-- Instellingen -->
-    <string name="settings_defaults">Standaardkeuze</string>
     <string name="settings_video_quality">Videokwaliteit</string>
     <string name="settings_audio_quality">Audiokwaliteit</string>
-    <string name="settings_network">Netwerk</string>
-    <string name="settings_mobile_data">Mobiel netwerk gebruiken</string>
-    <string name="mobile_data_on">Aan · Wifi en mobiel netwerk</string>
-    <string name="mobile_data_off">Uit · Alleen via wifi</string>
-    <string name="settings_appearance">Weergave</string>
+    <string name="settings_mobile_data">Mobiel netwerk</string>
     <string name="settings_theme">Thema</string>
     <string name="theme_system">Systeem</string>
     <string name="theme_light">Licht</string>
     <string name="theme_dark">Donker</string>
     <string name="settings_dynamic_color">Kleuren van je achtergrond</string>
-    <string name="dynamic_color_on">Aan · Kleuren van je achtergrond</string>
-    <string name="dynamic_color_off">Uit · Vanaf Android 12</string>
-    <string name="settings_downloader">Downloader</string>
-    <string name="ytdlp_version">Versie van yt-dlp</string>
-    <string name="ytdlp_hint">FIDYO controleert wekelijks op updates.</string>
     <string name="ytdlp_update">yt-dlp bijwerken</string>
     <string name="ytdlp_updating">Bezig met bijwerken…</string>
     <string name="update_done">yt-dlp is bijgewerkt.</string>
@@ -172,10 +162,17 @@
     <string name="app_update_ready">FIDYO %1$s staat klaar</string>
     <string name="app_update_start">Bijwerken</string>
     <string name="app_update_later">Later bijwerken</string>
+    <string name="settings_updates">Updates</string>
+    <string name="updates_busy">Bezig…</string>
+    <string name="updates_ready">%1$s klaar</string>
+    <string name="updates_failed">Mislukt</string>
+    <string name="updates_current">Bijgewerkt</string>
+    <string name="updates_hint">FIDYO zoekt vanzelf naar nieuwe versies.</string>
+    <string name="updates_searching">Zoeken naar updates…</string>
+    <string name="updates_done">Alles is bijgewerkt.</string>
+    <string name="updates_check_failed">Zoeken mislukt. Controleer je internetverbinding en probeer het opnieuw.</string>
+    <string name="downloader_version">Downloader yt-dlp %1$s</string>
     <string name="app_update_check">Zoeken naar updates</string>
-    <string name="app_update_hint">FIDYO zoekt elke dag naar een nieuwe versie.</string>
-    <string name="app_update_none">Je hebt de nieuwste versie van FIDYO.</string>
-    <string name="app_update_check_failed">Zoeken naar updates mislukt. Probeer het later opnieuw.</string>
     <string name="app_update_downloading">Update ophalen: %1$d%%</string>
     <string name="app_update_installing">Installeren. FIDYO sluit daarna even.</string>
     <string name="app_update_busy">Er loopt nog een download. Werk FIDYO daarna bij.</string>

@@ -67,7 +67,20 @@ class DownloadQueue(
     fun observe(id: Long): Flow<DownloadEntity?> = dao.observe(id)
 
     /** Geeft het id van de nieuwe download terug. */
-    suspend fun enqueue(url: String, platform: Platform, info: MediaInfo, options: DownloadOptions): Long {
+    suspend fun enqueue(url: String, platform: Platform, info: MediaInfo, options: DownloadOptions): Long =
+        add(url, platform, info, options, infoPending = false)
+
+    /** Zonder te wachten op de videogegevens; tot die er zijn, staat [title] in de lijst. */
+    suspend fun enqueueDirect(url: String, platform: Platform, title: String, options: DownloadOptions): Long =
+        add(url, platform, MediaInfo(title, null, null, null, false, emptyList()), options, infoPending = true)
+
+    private suspend fun add(
+        url: String,
+        platform: Platform,
+        info: MediaInfo,
+        options: DownloadOptions,
+        infoPending: Boolean,
+    ): Long {
         val id = dao.insert(
             DownloadEntity(
                 url = url,
@@ -80,6 +93,9 @@ class DownloadQueue(
                 videoQuality = options.videoQuality,
                 audioBitrate = options.audioBitrate,
                 createdAt = System.currentTimeMillis(),
+                trimStart = options.trim?.start,
+                trimEnd = options.trim?.end,
+                infoPending = infoPending,
             ),
         )
         startService()
@@ -135,20 +151,28 @@ class DownloadQueue(
 
     private suspend fun run(download: DownloadEntity) {
         val id = download.id
+        var title = download.title
         val folder = jobsDirectory.resolve(id.toString())
         fun report(progress: DownloadProgress) {
-            _active.value = ActiveDownload(id, download.title, progress)
+            _active.value = ActiveDownload(id, title, progress)
         }
         var keepPartial = false
         try {
             dao.setStatus(id, DownloadStatus.RUNNING)
             report(DownloadProgress(Stage.PREPARING))
             checkConditions()
+            if (download.infoPending) {
+                val info = engine.fetchInfo(download.url)
+                if (info.isLive) throw FidyoException(FidyoError.LIVE_STREAM)
+                title = info.title
+                dao.setInfo(id, title, info.uploader, info.durationSeconds, info.thumbnailUrl)
+                report(DownloadProgress(Stage.PREPARING))
+            }
             val file = engine.download(download.url, download.options, folder, ::report)
             report(DownloadProgress(Stage.SAVING))
             // Vanaf hier niet meer annuleren: anders blijft een half opgeslagen bestand achter.
             withContext(NonCancellable) {
-                val saved = storage.save(file, download.title, download.format)
+                val saved = storage.save(file, title, download.format)
                 dao.setDone(id, saved.uri.toString(), saved.size)
             }
         } catch (e: CancellationException) {

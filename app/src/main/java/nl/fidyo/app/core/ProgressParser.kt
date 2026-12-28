@@ -1,6 +1,6 @@
 package nl.fidyo.app.core
 
-enum class Stage { PREPARING, VIDEO, AUDIO, PROCESSING, SAVING }
+enum class Stage { PREPARING, VIDEO, AUDIO, PROCESSING, TRIMMING, SAVING }
 
 /** [fraction] loopt van 0 tot 1 binnen de huidige [stage]; null betekent onbekend. */
 data class DownloadProgress(

@@ -11,6 +11,7 @@ import nl.fidyo.app.core.DownloadProgress
 import nl.fidyo.app.core.FidyoError
 import nl.fidyo.app.core.MediaFormat
 import nl.fidyo.app.core.Stage
+import nl.fidyo.app.core.Trim
 import nl.fidyo.app.core.VideoQuality
 import nl.fidyo.app.engine.UpdateResult
 
@@ -72,13 +73,22 @@ val Stage.labelRes: Int
         Stage.VIDEO -> R.string.stage_video
         Stage.AUDIO -> R.string.stage_audio
         Stage.PROCESSING -> R.string.stage_processing
+        Stage.TRIMMING -> R.string.stage_trimming
         Stage.SAVING -> R.string.stage_saving
     }
 
-fun Resources.optionsText(options: DownloadOptions): String = when (options.format) {
-    MediaFormat.MP4 -> "MP4 · ${qualityText(options.videoQuality)}"
-    MediaFormat.MP3 -> "MP3 · ${getString(R.string.bitrate_kbps, options.audioBitrate.kbps)}"
+fun Resources.optionsText(options: DownloadOptions): String = listOfNotNull(
+    options.format.name,
+    qualityText(options),
+    options.trim?.let(::trimText),
+).joinToString(" · ")
+
+fun Resources.qualityText(options: DownloadOptions): String = when (options.format) {
+    MediaFormat.MP4 -> qualityText(options.videoQuality)
+    MediaFormat.MP3 -> getString(R.string.bitrate_kbps, options.audioBitrate.kbps)
 }
+
+fun trimText(trim: Trim): String = "${formatDuration(trim.start.toLong())} – ${formatDuration(trim.end.toLong())}"
 
 fun Resources.qualityText(quality: VideoQuality): String =
     quality.maxHeight?.let { getString(R.string.quality_height, it) } ?: getString(R.string.quality_best)

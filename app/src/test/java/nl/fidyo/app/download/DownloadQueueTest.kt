@@ -25,6 +25,7 @@ import nl.fidyo.app.core.FidyoException
 import nl.fidyo.app.core.MediaFormat
 import nl.fidyo.app.core.MediaInfo
 import nl.fidyo.app.core.Platform
+import nl.fidyo.app.core.Trim
 import nl.fidyo.app.data.DownloadEntity
 import nl.fidyo.app.data.DownloadStatus
 import nl.fidyo.app.data.FidyoDatabase
@@ -69,7 +70,8 @@ class DownloadQueueTest {
         val action: suspend (url: String, onProgress: (DownloadProgress) -> Unit) -> Unit = { _, _ -> },
     ) : MediaEngine {
         val order = mutableListOf<String>()
-        override suspend fun fetchInfo(url: String) = error("niet gebruikt")
+        override suspend fun fetchInfo(url: String) =
+            MediaInfo("Echte titel", "Maker", 60, null, url.endsWith("live"), listOf(720))
         override suspend fun download(
             url: String,
             options: DownloadOptions,
@@ -129,6 +131,23 @@ class DownloadQueueTest {
         assertEquals(3, finished.size)
         assertNull(queue.active.value)
         assertTrue("tijdelijke bestanden zijn opgeruimd", folder.root.list().orEmpty().isEmpty())
+    }
+
+    @Test
+    fun `direct downloaden haalt de titel onderweg op`() = runBlocking {
+        val queue = queue(FakeEngine())
+        val options = DownloadOptions(trim = Trim(5, 20))
+        val id = queue.enqueueDirect("https://a", Platform.TIKTOK, "Video van TikTok", options)
+        val live = queue.enqueueDirect("https://live", Platform.YOUTUBE, "Video van YouTube", options)
+        assertEquals("Video van TikTok", queue.observe(id).first()!!.title)
+        queue.processAll()
+        val done = queue.observe(id).first()!!
+        assertEquals(DownloadStatus.DONE, done.status)
+        assertEquals("Echte titel", done.title)
+        assertFalse(done.infoPending)
+        assertEquals(options, done.options)
+        assertEquals("content://test/Echte titel", done.fileUri)
+        assertEquals(FidyoError.LIVE_STREAM, queue.observe(live).first()!!.error)
     }
 
     @Test

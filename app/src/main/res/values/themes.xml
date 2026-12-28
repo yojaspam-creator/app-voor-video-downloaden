@@ -3,6 +3,11 @@
     <style name="Theme.Fidyo" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/window_background</item>
     </style>
+    <!-- Doorzichtig, zodat de app waaruit je deelt zichtbaar blijft. -->
+    <style name="Theme.Fidyo.Share">
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowIsTranslucent">true</item>
+    </style>
     <color name="window_background">#FFF7F8FF</color>
     <color name="launcher_background">#FF4938E8</color>
 </resources>

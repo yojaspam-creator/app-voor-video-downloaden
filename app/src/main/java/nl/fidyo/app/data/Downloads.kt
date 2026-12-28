@@ -1,6 +1,8 @@
 package nl.fidyo.app.data
 
 import android.content.Context
+import androidx.room.AutoMigration
+import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Entity
@@ -15,6 +17,7 @@ import nl.fidyo.app.core.DownloadOptions
 import nl.fidyo.app.core.FidyoError
 import nl.fidyo.app.core.MediaFormat
 import nl.fidyo.app.core.Platform
+import nl.fidyo.app.core.Trim
 import nl.fidyo.app.core.VideoQuality
 
 enum class DownloadStatus { QUEUED, RUNNING, DONE, FAILED, CANCELLED }
@@ -36,8 +39,16 @@ data class DownloadEntity(
     val fileUri: String? = null,
     val fileSize: Long? = null,
     val createdAt: Long,
+    val trimStart: Int? = null,
+    val trimEnd: Int? = null,
+    /** De titel is nog voorlopig: bij direct downloaden zijn de videogegevens nog niet opgehaald. */
+    @ColumnInfo(defaultValue = "0") val infoPending: Boolean = false,
 ) {
-    val options: DownloadOptions get() = DownloadOptions(format, videoQuality, audioBitrate)
+    val options: DownloadOptions
+        get() = DownloadOptions(
+            format, videoQuality, audioBitrate,
+            trim = if (trimStart != null && trimEnd != null) Trim(trimStart, trimEnd) else null,
+        )
     val isActive: Boolean get() = status == DownloadStatus.QUEUED || status == DownloadStatus.RUNNING
 }
 
@@ -71,6 +82,12 @@ interface DownloadDao {
     @Query("UPDATE downloads SET status = 'DONE', error = NULL, fileUri = :uri, fileSize = :size WHERE id = :id")
     suspend fun setDone(id: Long, uri: String, size: Long)
 
+    @Query(
+        "UPDATE downloads SET title = :title, uploader = :uploader, durationSeconds = :duration, " +
+            "thumbnailUrl = :thumbnail, infoPending = 0 WHERE id = :id",
+    )
+    suspend fun setInfo(id: Long, title: String, uploader: String?, duration: Int?, thumbnail: String?)
+
     @Query("UPDATE downloads SET status = 'QUEUED', error = NULL, createdAt = :time WHERE id = :id")
     suspend fun requeue(id: Long, time: Long)
 
@@ -82,7 +99,11 @@ interface DownloadDao {
     suspend fun delete(id: Long)
 }
 
-@Database(entities = [DownloadEntity::class], version = 1)
+@Database(
+    entities = [DownloadEntity::class],
+    version = 2,
+    autoMigrations = [AutoMigration(from = 1, to = 2)],
+)
 abstract class FidyoDatabase : RoomDatabase() {
     abstract fun downloads(): DownloadDao
 

@@ -20,6 +20,7 @@ import nl.fidyo.app.core.FidyoException
 import nl.fidyo.app.core.MediaInfo
 import nl.fidyo.app.core.MediaInfoParser
 import nl.fidyo.app.core.ProgressParser
+import nl.fidyo.app.core.Stage
 import nl.fidyo.app.core.YtDlpArguments
 
 /** Voert yt-dlp uit op het toestel zelf, met de meegeleverde Python, ffmpeg en QuickJS. */
@@ -27,6 +28,7 @@ class YtDlpEngine(private val context: Context, private val gate: EngineGate) : 
     private val initLock = Mutex()
     private var ready = false
     private val folder = File(context.noBackupFilesDir, "${YoutubeDL.baseName}/${YoutubeDL.ytdlpDirName}")
+    private val cutter = MediaCutter(context)
     val binary = YtDlpBinary(folder.resolve(YoutubeDL.ytdlpBin))
 
     /** Pakt bij de eerste start Python en ffmpeg uit; dat duurt enkele seconden. */
@@ -60,8 +62,11 @@ class YtDlpEngine(private val context: Context, private val gate: EngineGate) : 
                 ProgressParser.parse(line)?.let(onProgress)
             }
         }
-        return directory.resolve("media.${options.format.extension}").takeIf { it.length() > 0 }
+        val file = directory.resolve("media.${options.format.extension}").takeIf { it.length() > 0 }
             ?: throw FidyoException(FidyoError.UNKNOWN, "yt-dlp leverde geen bestand op")
+        val trim = options.trim ?: return file
+        onProgress(DownloadProgress(Stage.TRIMMING))
+        return runInterruptible(Dispatchers.IO) { guarded { cutter.cut(file, trim) { onProgress(DownloadProgress(Stage.TRIMMING, it)) } } }
     }
 
     /** Controleert of de geïnstalleerde yt-dlp echt start. */

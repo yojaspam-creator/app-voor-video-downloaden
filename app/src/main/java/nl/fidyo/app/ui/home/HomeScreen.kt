@@ -1,10 +1,7 @@
 package nl.fidyo.app.ui.home
 
-import android.Manifest
 import android.content.ClipboardManager
 import android.content.Context
-import android.content.pm.PackageManager
-import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -40,7 +37,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -60,7 +60,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import nl.fidyo.app.R
 import nl.fidyo.app.core.AudioBitrate
@@ -71,7 +70,10 @@ import nl.fidyo.app.core.LinkResult
 import nl.fidyo.app.core.MediaFormat
 import nl.fidyo.app.core.MediaInfo
 import nl.fidyo.app.core.Platform
+import nl.fidyo.app.core.PreviewStreams
+import nl.fidyo.app.core.Trim
 import nl.fidyo.app.core.VideoQuality
+import nl.fidyo.app.core.estimatedSize
 import nl.fidyo.app.download.ActiveDownload
 import nl.fidyo.app.ui.components.ButtonKind
 import nl.fidyo.app.ui.components.ChoiceGroup
@@ -86,15 +88,18 @@ import nl.fidyo.app.ui.components.appear
 import nl.fidyo.app.ui.downloads.DownloadActions
 import nl.fidyo.app.ui.downloads.DownloadsViewModel
 import nl.fidyo.app.ui.downloads.actions
+import nl.fidyo.app.ui.formatBytes
 import nl.fidyo.app.ui.formatDuration
 import nl.fidyo.app.ui.iconRes
 import nl.fidyo.app.ui.labelRes
 import nl.fidyo.app.ui.messageRes
+import nl.fidyo.app.ui.missingPermissions
 import nl.fidyo.app.ui.qualityText
 import nl.fidyo.app.ui.theme.DurationBackground
 import nl.fidyo.app.ui.theme.DurationText
 import nl.fidyo.app.ui.theme.FidyoType
 import nl.fidyo.app.ui.theme.LocalFidyoLook
+import nl.fidyo.app.ui.trimText
 
 data class HomeActions(
     val changeText: (String) -> Unit = {},
@@ -171,52 +176,55 @@ fun HomeScreen(
         val largeText = LocalDensity.current.fontScale >= LARGE_TEXT || maxWidth < 320.dp
         val showIllustration = !largeText && maxHeight >= 540.dp
 
-        Column(
-            Modifier
-                .verticalScroll(scroll)
-                .widthIn(max = MaxContentWidth)
-                .padding(start = PagePadding, end = PagePadding, top = 14.dp, bottom = 16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Logo()
-            when {
-                atStart -> StartHeader(showIllustration)
-                preview is Preview.Loading -> LoadingHeader(preview.updating, showIllustration)
-                preview is Preview.Failed -> Title(R.string.home_title, top = 45.dp, bottom = 27.dp, style = FidyoType.statusTitle)
-                else -> Spacer(Modifier.height(18.dp))
-            }
-            if (preview is Preview.Started) {
-                DownloadStatusView(preview, active, updating, largeText, downloadActions)
-                return@Column
-            }
-            LinkField(
-                text = state.text,
-                onTextChange = actions.changeText,
-                onSubmit = ::load,
-                onPaste = actions.paste,
-                readOnly = preview is Preview.Loading,
-                isError = preview is Preview.Failed,
-                errorText = linkError?.let { stringResource(it.messageRes) },
-                pasteInside = !largeText,
-            )
-            when {
-                atStart -> StartActions(state.text, largeText, actions.paste, ::load)
-                preview is Preview.Failed -> ErrorCard(
-                    preview.error,
-                    updating,
-                    onRetry = ::load,
-                    onUpdate = actions.update,
-                    modifier = Modifier.padding(top = 22.dp).appear(180),
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(
+                Modifier
+                    .weight(1f, fill = false)
+                    .verticalScroll(scroll)
+                    .widthIn(max = MaxContentWidth)
+                    .padding(start = PagePadding, end = PagePadding, top = 14.dp, bottom = 16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Logo()
+                when {
+                    atStart -> StartHeader(showIllustration)
+                    preview is Preview.Loading -> LoadingHeader(preview.updating, showIllustration)
+                    preview is Preview.Failed -> Title(R.string.home_title, top = 45.dp, bottom = 27.dp, style = FidyoType.statusTitle)
+                    else -> Spacer(Modifier.height(18.dp))
+                }
+                if (preview is Preview.Started) {
+                    DownloadStatusView(preview, active, updating, largeText, downloadActions)
+                    return@Column
+                }
+                LinkField(
+                    text = state.text,
+                    onTextChange = actions.changeText,
+                    onSubmit = ::load,
+                    onPaste = actions.paste,
+                    readOnly = preview is Preview.Loading,
+                    isError = preview is Preview.Failed,
+                    errorText = linkError?.let { stringResource(it.messageRes) },
+                    pasteInside = !largeText,
                 )
-                preview is Preview.Ready -> ReadyPreview(
-                    preview,
-                    state.options,
-                    largeText,
-                    actions.changeOptions,
-                    actions.download,
-                    Modifier.padding(top = 16.dp).appear(220),
-                )
+                when {
+                    atStart -> StartActions(state.text, largeText, actions.paste, ::load)
+                    preview is Preview.Failed -> ErrorCard(
+                        preview.error,
+                        updating,
+                        onRetry = ::load,
+                        onUpdate = actions.update,
+                        modifier = Modifier.padding(top = 22.dp).appear(180),
+                    )
+                    preview is Preview.Ready -> ReadyPreview(
+                        preview,
+                        state.options,
+                        largeText,
+                        actions.changeOptions,
+                        Modifier.padding(top = 16.dp).appear(220),
+                    )
+                }
             }
+            if (preview is Preview.Ready) DownloadBar(preview.info, state.options, actions.download)
         }
     }
 }
@@ -389,11 +397,16 @@ private fun ReadyPreview(
     options: DownloadOptions,
     largeText: Boolean,
     onOptionsChange: (DownloadOptions) -> Unit,
-    onDownload: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier.fillMaxWidth()) {
-        VideoSummary(preview.info, options.format, sideBySide = preview.info.isPortrait && !largeText)
+        VideoSummary(preview.info, options.format, sideBySide = preview.info.isPortrait && !largeText) {
+            // Zonder bekende duur, of bij een video van een seconde, valt er niets te knippen.
+            val duration = preview.info.durationSeconds
+            if (duration != null && duration > 1) {
+                TrimButton(duration, options.trim, preview.info) { onOptionsChange(options.copy(trim = it)) }
+            }
+        }
         ChoiceGroup(
             label = stringResource(R.string.format),
             options = MediaFormat.entries,
@@ -422,13 +435,51 @@ private fun ReadyPreview(
                 )
             }
         }
-        FidyoButton(
-            stringResource(R.string.download),
-            onDownload,
-            Modifier.fillMaxWidth().padding(top = 10.dp),
-            icon = R.drawable.ic_download,
+    }
+}
+
+@Composable
+private fun TrimButton(duration: Int, trim: Trim?, info: MediaInfo, onChange: (Trim?) -> Unit) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    FidyoButton(
+        trim?.let(::trimText) ?: stringResource(R.string.trim),
+        { open = true },
+        kind = if (trim == null) ButtonKind.TONAL else ButtonKind.PRIMARY,
+        icon = R.drawable.ic_cut,
+        minHeight = 40.dp,
+        radius = 13.dp,
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+        style = FidyoType.smallButton,
+    )
+    if (open) {
+        TrimDialog(
+            duration,
+            trim,
+            onChange = {
+                open = false
+                onChange(it)
+            },
+            onDismiss = { open = false },
+            streams = remember(info) { PreviewStreams.of(info.formats) },
         )
     }
+}
+
+/** Blijft in beeld, ook als de keuzes erboven niet op het scherm passen. */
+@Composable
+private fun DownloadBar(info: MediaInfo, options: DownloadOptions, onDownload: () -> Unit) {
+    val size = remember(info, options) { info.estimatedSize(options) }
+    FidyoButton(
+        if (size == null) {
+            stringResource(R.string.download)
+        } else {
+            stringResource(R.string.download_size, formatBytes(size))
+        },
+        onDownload,
+        Modifier.widthIn(max = MaxContentWidth).fillMaxWidth()
+            .padding(start = PagePadding, end = PagePadding, top = 8.dp, bottom = 10.dp),
+        icon = R.drawable.ic_download,
+    )
 }
 
 @Composable
@@ -459,7 +510,13 @@ private fun QualityChoice(
 
 /** Liggende video's boven de titel, staande ernaast. */
 @Composable
-internal fun VideoSummary(info: MediaInfo, format: MediaFormat, sideBySide: Boolean, titleLines: Int = MAX_TITLE_LINES) {
+internal fun VideoSummary(
+    info: MediaInfo,
+    format: MediaFormat,
+    sideBySide: Boolean,
+    titleLines: Int = MAX_TITLE_LINES,
+    action: @Composable () -> Unit = {},
+) {
     if (sideBySide) {
         Row(
             Modifier.fillMaxWidth().padding(bottom = 24.dp),
@@ -468,6 +525,7 @@ internal fun VideoSummary(info: MediaInfo, format: MediaFormat, sideBySide: Bool
             Cover(info, format, 18.dp, Modifier.size(width = 126.dp, height = 224.dp))
             Column(Modifier.weight(1f).padding(top = 5.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 VideoTexts(info, FidyoType.settingsSection, MAX_TITLE_LINES)
+                action()
             }
         }
     } else {
@@ -477,8 +535,25 @@ internal fun VideoSummary(info: MediaInfo, format: MediaFormat, sideBySide: Bool
             Modifier.fillMaxWidth().aspectRatio(16f / 9f)
         }
         Cover(info, format, 20.dp, size)
-        Column(Modifier.padding(top = 10.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            VideoTexts(info, FidyoType.title, titleLines)
+        val texts = @Composable { modifier: Modifier ->
+            Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                VideoTexts(info, FidyoType.title, titleLines)
+            }
+        }
+        if (LocalDensity.current.fontScale >= LARGE_TEXT) {
+            Column(Modifier.padding(top = 10.dp, bottom = 12.dp)) {
+                texts(Modifier)
+                action()
+            }
+        } else {
+            Row(
+                Modifier.padding(top = 10.dp, bottom = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                texts(Modifier.weight(1f))
+                action()
+            }
         }
     }
 }
@@ -535,8 +610,3 @@ private fun Context.clipboardText(): String =
         ?.coerceToText(this)
         ?.toString()
         .orEmpty()
-
-private fun Context.missingPermissions(): Array<String> = buildList {
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) add(Manifest.permission.POST_NOTIFICATIONS)
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) add(Manifest.permission.WRITE_EXTERNAL_STORAGE)
-}.filter { ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED }.toTypedArray()

@@ -16,6 +16,7 @@ data class MediaInfo(
     /** Beschikbare beeldhoogtes (korte zijde), van hoog naar laag. Leeg als er geen beeld is. */
     val heights: List<Int>,
     val isPortrait: Boolean = false,
+    val formats: List<FormatInfo> = emptyList(),
 ) {
     /** Kwaliteiten die zin hebben: 1080p tonen heeft geen nut als de video maar 720p is. */
     fun usefulQualities(): List<VideoQuality> {
@@ -41,13 +42,15 @@ object MediaInfoParser {
         } catch (e: Exception) {
             throw FidyoException(FidyoError.OUTDATED, "Videogegevens niet leesbaar", e)
         }
-        val sizes = (root["formats"] as? JsonArray).orEmpty().filterIsInstance<JsonObject>()
+        val formats = (root["formats"] as? JsonArray).orEmpty().filterIsInstance<JsonObject>()
+        val duration = root.number("duration")
+        val sizes = formats
             .filter { it.text("vcodec") != "none" }
             .map { it.number("width")?.toInt() to it.number("height")?.toInt() }
         return MediaInfo(
             title = root.text("title") ?: root.text("id") ?: "Video",
             uploader = root.text("channel") ?: root.text("uploader") ?: root.text("creator"),
-            durationSeconds = root.number("duration")?.toInt()?.takeIf { it > 0 },
+            durationSeconds = duration?.toInt()?.takeIf { it > 0 },
             thumbnailUrl = root.text("thumbnail"),
             isLive = root.text("live_status") in setOf("is_live", "is_upcoming"),
             heights = sizes.mapNotNull { (width, height) -> listOfNotNull(width, height).minOrNull() }
@@ -55,8 +58,30 @@ object MediaInfoParser {
                 .distinct()
                 .sortedDescending(),
             isPortrait = sizes.any { (width, height) -> width != null && height != null && height > width },
+            formats = formats.map { it.toFormat(duration) },
         )
     }
+
+    private fun JsonObject.toFormat(duration: Double?) = FormatInfo(
+        height = listOfNotNull(number("width"), number("height")).minOrNull()?.toInt(),
+        fps = number("fps") ?: 0.0,
+        videoCodec = codec("vcodec"),
+        audioCodec = codec("acodec"),
+        bytes = (
+            number("filesize") ?: number("filesize_approx")
+                ?: number("tbr")?.let { rate -> duration?.let { rate * 125 * it } }
+            )?.toLong()?.takeIf { it > 0 },
+        stream = text("url")?.takeIf { text("protocol") in setOf("http", "https") }?.let { Stream(it, headers()) },
+    )
+
+    private fun JsonObject.headers(): Map<String, String> = buildMap {
+        (this@headers["http_headers"] as? JsonObject)?.forEach { (name, value) ->
+            (value as? JsonPrimitive)?.contentOrNull?.let { put(name, it) }
+        }
+        text("cookies")?.let { put("Cookie", PreviewStreams.cookieHeader(it)) }
+    }
+
+    private fun JsonObject.codec(key: String) = text(key)?.takeIf { it != "none" }
 
     private fun JsonObject.text(key: String) =
         (this[key] as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() }

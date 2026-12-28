@@ -23,6 +23,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextReplacement
 import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -36,10 +37,16 @@ import nl.fidyo.app.core.AudioBitrate
 import nl.fidyo.app.core.DownloadOptions
 import nl.fidyo.app.core.DownloadProgress
 import nl.fidyo.app.core.FidyoError
+import nl.fidyo.app.core.FormatInfo
+import nl.fidyo.app.core.LinkParser
+import nl.fidyo.app.core.LinkResult
 import nl.fidyo.app.core.MediaFormat
 import nl.fidyo.app.core.MediaInfo
 import nl.fidyo.app.core.Platform
 import nl.fidyo.app.core.Stage
+import nl.fidyo.app.core.PreviewStreams
+import nl.fidyo.app.core.Stream
+import nl.fidyo.app.core.Trim
 import nl.fidyo.app.core.VideoQuality
 import nl.fidyo.app.data.DownloadEntity
 import nl.fidyo.app.data.DownloadStatus
@@ -52,13 +59,17 @@ import nl.fidyo.app.ui.home.HomeActions
 import nl.fidyo.app.ui.home.HomeScreen
 import nl.fidyo.app.ui.home.HomeState
 import nl.fidyo.app.ui.home.Preview
+import nl.fidyo.app.ui.home.TrimDialog
 import nl.fidyo.app.ui.settings.SettingsActions
 import nl.fidyo.app.ui.settings.SettingsScreen
+import nl.fidyo.app.ui.share.ShareSheet
 import nl.fidyo.app.ui.theme.FidyoTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import org.robolectric.shadows.ShadowLooper
+import androidx.compose.ui.test.onAllNodesWithText
 import org.junit.runner.RunWith
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
@@ -78,7 +89,10 @@ class ScreensTest {
 
     private val link = "https://youtu.be/jNQXAC9IVRw"
     private val landscape =
-        MediaInfo("Wandelen in de Dolomieten", "Mila de Vries", 522, "x", false, listOf(2160, 1080, 720, 480))
+        MediaInfo("Wandelen in de Dolomieten", "Mila de Vries", 522, "x", false, listOf(2160, 1080, 720, 480), formats = listOf(
+            FormatInfo(2160, 30.0, "vp9", null, 400_000_000), FormatInfo(1080, 30.0, "avc1", null, 90_000_000),
+            FormatInfo(720, 30.0, "avc1", null, 40_000_000), FormatInfo(null, 0.0, null, "mp4a.40.2", 8_000_000),
+        ))
     private val portrait = MediaInfo(
         "Met een luchtballon boven de bergen bij zonsopkomst in het hart van Cappadocië",
         "Noor op reis", 86, "x", false, listOf(1080, 720, 480), isPortrait = true,
@@ -87,7 +101,11 @@ class ScreensTest {
     private lateinit var view: View
     private var dark by mutableStateOf(false)
 
-    private fun show(tab: Tab, content: @Composable (PaddingValues) -> Unit) = compose.setContent {
+    private fun show(tab: Tab, content: @Composable (PaddingValues) -> Unit) = showAlone {
+        FidyoScaffold(tab, onTab = {}, snackbar = SnackbarHostState(), content = content)
+    }
+
+    private fun showAlone(content: @Composable () -> Unit) = compose.setContent {
         view = LocalView.current
         CompositionLocalProvider(
             LocalInspectionMode provides true,
@@ -95,9 +113,7 @@ class ScreensTest {
                 ColorImage(androidx.compose.ui.graphics.Color(0xFF6F9BB0).toArgb(), 1600, 900)
             },
         ) {
-            FidyoTheme(dark, dynamicColor = false) {
-                FidyoScaffold(tab, onTab = {}, snackbar = SnackbarHostState(), content = content)
-            }
+            FidyoTheme(dark, dynamicColor = false, content = content)
         }
     }
 
@@ -205,13 +221,14 @@ class ScreensTest {
         )
         compose.onNodeWithText("08:42").assertIsDisplayed()
         save("05-video")
-        assertFullyVisible("Downloaden")
+        assertFullyVisible("Downloaden · ± 408,0 MB")
+        assertFullyVisible("Knippen")
         compose.onNodeWithText("Beste").assertIsSelected()
-        compose.onNodeWithText("720p").performClick()
+        compose.onNodeWithText("720p").performScrollTo().performClick()
         assertEquals(VideoQuality.P720, chosen?.videoQuality)
         compose.onNodeWithText("Audio (MP3)").performClick()
         assertEquals(MediaFormat.MP3, chosen?.format)
-        compose.onNodeWithText("Downloaden").performClick()
+        compose.onNodeWithText("Downloaden", substring = true).performClick()
         assertEquals(1, downloads)
     }
 
@@ -485,7 +502,50 @@ class ScreensTest {
         save("15-dubbele-tekst")
         compose.onNodeWithText("480p").performScrollTo().assertIsDisplayed()
         save("15b-dubbele-tekst-keuzes")
-        compose.onNodeWithText("Downloaden").performScrollTo().performClick()
+        compose.onNodeWithText("Downloaden").performClick()
         assertEquals(1, downloads)
+    }
+
+    @Test
+    fun `stuk kiezen om te bewaren`() {
+        val chosen = mutableListOf<Trim?>()
+        show(Tab.HOME) { TrimDialog(522, Trim(30, 75), { chosen += it }, {}) }
+        save("30-knippen") { ShadowDialog.getLatestDialog().window!!.decorView }
+        compose.onNodeWithText("Je bewaart 0:45.").assertIsDisplayed()
+        compose.onNodeWithText("Tot").performTextReplacement("9.00")
+        compose.onNodeWithText("Dit stuk bewaren").assertIsNotEnabled()
+        compose.onNodeWithText("Tot").performTextReplacement("1.10")
+        compose.onNodeWithText("Dit stuk bewaren").performClick()
+        compose.onNodeWithText("Hele video").performClick()
+        assertEquals(listOf(Trim(30, 70), null), chosen)
+    }
+
+    @Test
+    fun `knippen met voorbeeld dat niet laadt`() {
+        val streams = PreviewStreams(Stream("file:///bestaat-niet.mp4"))
+        show(Tab.HOME) { TrimDialog(522, Trim(30, 75), {}, {}, streams) }
+        compose.waitUntil(10_000) {
+            ShadowLooper.idleMainLooper()
+            compose.onAllNodesWithText("Voorbeeld afspelen lukt niet", substring = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        save("32-voorbeeld") { ShadowDialog.getLatestDialog().window!!.decorView }
+        compose.onNodeWithText("Dit stuk bewaren").performScrollTo().assertIsEnabled()
+    }
+
+    @Test
+    fun `venster vanuit het deelmenu`() {
+        val chosen = mutableListOf<String>()
+        var link by mutableStateOf<LinkResult>(LinkParser.parse(link))
+        showAlone {
+            ShareSheet(link, DownloadOptions(), false, { chosen += it.name }, { chosen += "meer" }, { chosen += "dicht" })
+        }
+        save("31-delen")
+        compose.onNodeWithText("Video · Beste").performClick()
+        compose.onNodeWithText("Audio · 320 kbps").performClick()
+        compose.onNodeWithText("Knippen of kwaliteit kiezen").performClick()
+        link = LinkParser.parse("https://vimeo.com/1")
+        compose.onNodeWithText("FIDYO werkt alleen met links van YouTube, TikTok en Instagram.").assertIsDisplayed()
+        compose.onNodeWithText("Sluiten").performClick()
+        assertEquals(listOf("MP4", "MP3", "meer", "dicht"), chosen)
     }
 }

@@ -24,7 +24,10 @@ import nl.fidyo.app.core.FidyoException
 import nl.fidyo.app.core.MediaFormat
 import nl.fidyo.app.core.MediaInfo
 import nl.fidyo.app.core.Platform
+import nl.fidyo.app.core.PreviewStreams
 import nl.fidyo.app.core.Stage
+import nl.fidyo.app.core.Stream
+import nl.fidyo.app.core.Trim
 import nl.fidyo.app.data.DownloadStatus
 import nl.fidyo.app.data.MediaLibrary
 import nl.fidyo.app.data.SettingsRepository
@@ -33,6 +36,7 @@ import nl.fidyo.app.engine.UpdateResult
 import nl.fidyo.app.engine.YtDlpEngine
 import nl.fidyo.app.engine.YtDlpRelease
 import nl.fidyo.app.engine.YtDlpUpdater
+import nl.fidyo.app.ui.home.ClipPlayer
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -102,6 +106,57 @@ class EngineOnDeviceTest {
         } finally {
             runBlocking { library.delete(saved.uri) }
         }
+    }
+
+    @Test
+    fun knippenBewaartAlleenHetGekozenStuk() = runBlocking {
+        for (format in MediaFormat.entries) {
+            val folder = File(context.noBackupFilesDir, "test-knip-$format").apply { deleteRecursively() }
+            val options = DownloadOptions(format, trim = Trim(2, 5))
+            val file = engine.download("$server/clip.mp4", options, folder) {}
+            val metadata = MediaMetadataRetriever().apply { setDataSource(file.path) }
+            val duration = metadata.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)!!.toLong()
+            assertTrue("$format duurt $duration ms", duration in 2800..3400)
+            assertNotNull(metadata.extractMetadata(MediaMetadataRetriever.METADATA_KEY_TITLE))
+            folder.deleteRecursively()
+        }
+        val folder = File(context.noBackupFilesDir, "test-knip-begin").apply { deleteRecursively() }
+        val file = engine.download("$server/clip.mp4", DownloadOptions(trim = Trim(0, 3)), folder) {}
+        val duration = MediaMetadataRetriever().apply { setDataSource(file.path) }
+            .extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)!!.toLong()
+        assertTrue("vanaf het begin duurt $duration ms", duration in 2800..3400)
+        folder.deleteRecursively()
+        Unit
+    }
+
+    @Test
+    fun voorbeeldSpeeltAlleenHetGekozenStuk() = runBlocking {
+        val folder = File(context.noBackupFilesDir, "test-voorbeeld").apply { deleteRecursively() }
+        val file = engine.download("$server/clip.mp4", DownloadOptions(), folder) {}
+        withContext(Dispatchers.Main) {
+            val player = ClipPlayer(context, PreviewStreams(Stream(Uri.fromFile(file).toString())))
+            try {
+                player.select(Trim(2, 4))
+                withTimeout(60_000) { while (player.loading) delay(50) }
+                player.toggle()
+                assertTrue(player.playing)
+                var highest = 0L
+                withTimeout(60_000) {
+                    while (player.playing) {
+                        player.update()
+                        highest = maxOf(highest, player.positionMs)
+                        delay(20)
+                    }
+                }
+                assertTrue("mislukt", !player.failed)
+                assertTrue("kwam tot $highest ms", highest in 3500..4000)
+                assertEquals("staat weer aan het begin", 2000L, player.positionMs)
+            } finally {
+                player.release()
+            }
+        }
+        folder.deleteRecursively()
+        Unit
     }
 
     @Test

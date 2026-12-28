@@ -17,8 +17,8 @@ android {
         applicationId = "nl.fidyo.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 3
-        versionName = "0.3.0"
+        versionCode = 4
+        versionName = "0.4.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -113,6 +113,7 @@ dependencies {
     implementation(libs.kotlinx.coroutines)
     implementation(libs.kotlinx.serialization.json)
 
+    implementation(libs.media3.exoplayer)
     implementation(libs.youtubedl.library)
     implementation(libs.youtubedl.ffmpeg)
 

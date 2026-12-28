@@ -25,4 +25,6 @@ data class DownloadOptions(
     val format: MediaFormat = MediaFormat.MP4,
     val videoQuality: VideoQuality = VideoQuality.BEST,
     val audioBitrate: AudioBitrate = AudioBitrate.KBPS_320,
+    /** Null bewaart de hele video. */
+    val trim: Trim? = null,
 )

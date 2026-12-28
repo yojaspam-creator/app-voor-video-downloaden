@@ -11,6 +11,14 @@ Alles draait op de telefoon zelf: geen server, account, advertenties of tracking
   <img src="docs/schermen/5-instellingen.png" width="19%" alt="Instellingen in het donkere thema">
 </p>
 
+## Functies
+
+- Video als MP4 of geluid als MP3, met vooraf de geschatte grootte.
+- Vooraf een stuk kiezen en bekijken; alleen dat stuk wordt bewaard. De hele video wordt daarvoor
+  wel eerst opgehaald.
+- Downloaden met één tik via het deelmenu van een andere app.
+- Wachtrij, geschiedenis en opnieuw proberen.
+
 ## Installeren
 
 Download de APK bij **Actions**, open de nieuwste run en kies onder *Artifacts*:
@@ -40,7 +48,7 @@ python3 tools/testserver.py MAP
 | Map | Inhoud |
 |---|---|
 | `core` | Linkherkenning, formaatkeuze, foutmeldingen en voortgang; zonder Android-code |
-| `engine` | yt-dlp uitvoeren en bijwerken |
+| `engine` | yt-dlp uitvoeren en bijwerken, en knippen met FFmpeg |
 | `download` | Wachtrij, achtergronddienst en meldingen |
 | `data` | Geschiedenis, instellingen en opslag in Download/FIDYO |
 | `ui` | Schermen; kleuren en letters staan in `ui/theme`, herbruikbare onderdelen in `ui/components` |
@@ -58,6 +66,6 @@ eigen gebruik. Voor publicatie stel je in GitHub de secrets `FIDYO_KEYSTORE_BASE
 
 GPL-3.0, zie [LICENSE](LICENSE). Dat is verplicht, omdat FIDYO de GPL-library
 [youtubedl-android](https://github.com/yausername/youtubedl-android) gebruikt. De app bevat verder
-yt-dlp, FFmpeg, Python en QuickJS, en het lettertype Plus Jakarta Sans (OFL 1.1, tekst in
+yt-dlp, FFmpeg, Python, QuickJS en AndroidX Media3, en het lettertype Plus Jakarta Sans (OFL 1.1, tekst in
 `app/src/main/assets/licenties`). De werking is geïnspireerd op
 [Seal](https://github.com/JunkFood02/Seal); er is geen code of vormgeving van Seal overgenomen.

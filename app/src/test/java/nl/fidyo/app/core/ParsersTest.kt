@@ -32,7 +32,7 @@ class ParsersTest {
             {"title":"Mijn video","channel":"Maker","duration":61.7,"thumbnail":"https://x/y.jpg","live_status":"not_live","formats":[{"vcodec":"none","height":null},{"vcodec":"avc1","width":1280,"height":720},{"vcodec":"vp9","width":640,"height":360},{"vcodec":"vp9","width":1280,"height":720}]}
             """.trimIndent(),
         )
-        assertEquals(MediaInfo("Mijn video", "Maker", 61, "https://x/y.jpg", false, listOf(720, 360)), info)
+        assertEquals(MediaInfo("Mijn video", "Maker", 61, "https://x/y.jpg", false, listOf(720, 360)), info.copy(formats = emptyList()))
         assertEquals(listOf(VideoQuality.BEST, VideoQuality.P720, VideoQuality.P480), info.usefulQualities())
     }
 

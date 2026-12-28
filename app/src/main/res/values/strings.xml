@@ -34,12 +34,36 @@
     <string name="quality_hint_audio">Je bewaart alleen het geluid.</string>
     <string name="bitrate_kbps">%1$d kbps</string>
     <string name="download">Downloaden</string>
+    <string name="download_size">Downloaden · ± %1$s</string>
+
+    <!-- Knippen -->
+    <string name="trim">Knippen</string>
+    <string name="trim_all">Hele video</string>
+    <string name="trim_from">Van</string>
+    <string name="trim_to">Tot</string>
+    <string name="trim_length">Je bewaart %1$s.</string>
+    <string name="trim_invalid">Kies tijden tussen 0:00 en %1$s, met Van vóór Tot.</string>
+    <string name="trim_apply">Dit stuk bewaren</string>
+    <string name="preview_play">Gekozen stuk afspelen</string>
+    <string name="pause">Pauzeren</string>
+    <string name="preview_failed">Voorbeeld afspelen lukt niet bij deze video. Knippen werkt wel.</string>
+    <string name="trim_slider">Begin en einde van het stuk</string>
+
+    <!-- Venster vanuit het deelmenu -->
+    <string name="share_title">Downloaden als</string>
+    <string name="share_more">Knippen of kwaliteit kiezen</string>
+    <string name="video">Video</string>
+    <string name="audio">Audio</string>
+    <string name="close">Sluiten</string>
+    <string name="direct_title">Video van %1$s</string>
+    <string name="download_started">Download gestart</string>
 
     <!-- Voortgang -->
     <string name="stage_preparing">Voorbereiden…</string>
     <string name="stage_video">Video downloaden</string>
     <string name="stage_audio">Geluid downloaden</string>
     <string name="stage_processing">Bestand verwerken…</string>
+    <string name="stage_trimming">Knippen…</string>
     <string name="stage_saving">Opslaan…</string>
     <string name="progress_percent">%1$d%%</string>
     <string name="progress_speed">%1$s/s</string>

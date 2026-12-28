@@ -26,12 +26,15 @@ import nl.fidyo.app.core.YtDlpArguments
 class YtDlpEngine(private val context: Context, private val gate: EngineGate) : MediaEngine {
     private val initLock = Mutex()
     private var ready = false
+    private val folder = File(context.noBackupFilesDir, "${YoutubeDL.baseName}/${YoutubeDL.ytdlpDirName}")
+    val binary = YtDlpBinary(folder.resolve(YoutubeDL.ytdlpBin))
 
     /** Pakt bij de eerste start Python en ffmpeg uit; dat duurt enkele seconden. */
     suspend fun prepare() = initLock.withLock {
         if (ready) return@withLock
         withContext(Dispatchers.IO) {
             guarded {
+                binary.recover()
                 YoutubeDL.getInstance().init(context)
                 FFmpeg.getInstance().init(context)
             }
@@ -65,6 +68,14 @@ class YtDlpEngine(private val context: Context, private val gate: EngineGate) : 
     suspend fun installedVersion(): String {
         prepare()
         return runWithoutUrl("--version").trim()
+    }
+
+    /** Vervangt een beschadigde yt-dlp door de versie die met de app is meegeleverd. */
+    suspend fun restoreBundled() = withContext(Dispatchers.IO) {
+        guarded {
+            binary.file.delete()
+            YoutubeDL.getInstance().init_ytdlp(context, folder)
+        }
     }
 
     private suspend fun runWithoutUrl(option: String) = execute(YoutubeDLRequest(emptyList<String>()).addOption(option))

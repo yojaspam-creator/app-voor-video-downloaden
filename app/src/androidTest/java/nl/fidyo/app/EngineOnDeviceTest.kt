@@ -127,6 +127,15 @@ class EngineOnDeviceTest {
     }
 
     @Test
+    fun beschadigdeYtDlpWordtHersteldEnBijgewerkt() = runBlocking {
+        engine.prepare()
+        engine.binary.file.writeText("beschadigd")
+        val updater =
+            YtDlpUpdater(context, engine, gate, SettingsRepository(context), YtDlpRelease("$server/goed"))
+        assertEquals(UpdateResult.UPDATED, updater.update())
+    }
+
+    @Test
     fun bijwerkenVervangtYtDlpEnHersteltBijEenKapotteVersie() = runBlocking {
         fun updater(path: String) =
             YtDlpUpdater(context, engine, gate, SettingsRepository(context), YtDlpRelease("$server/$path"))

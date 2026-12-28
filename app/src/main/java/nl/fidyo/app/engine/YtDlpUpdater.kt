@@ -2,7 +2,6 @@ package nl.fidyo.app.engine
 
 import android.content.Context
 import android.util.Log
-import com.yausername.youtubedl_android.YoutubeDL
 import java.io.File
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
@@ -31,9 +30,6 @@ class YtDlpUpdater(
     private val _updating = MutableStateFlow(false)
     val updating: StateFlow<Boolean> = _updating.asStateFlow()
 
-    private val binary: File
-        get() = File(context.noBackupFilesDir, "${YoutubeDL.baseName}/${YoutubeDL.ytdlpDirName}/${YoutubeDL.ytdlpBin}")
-
     suspend fun updateIfDue(): UpdateResult {
         val lastCheck = settings.lastUpdateCheck()
         return if (now() - lastCheck in 0 until CHECK_INTERVAL_MS) UpdateResult.UP_TO_DATE else update()
@@ -55,7 +51,7 @@ class YtDlpUpdater(
     }
 
     private suspend fun install(): UpdateResult {
-        val current = engine.installedVersion()
+        val current = workingVersion() ?: return UpdateResult.BUSY
         settings.setYtDlpVersion(current)
         val latest = withContext(Dispatchers.IO) { release.latestVersion() }
         if (latest == current) {
@@ -75,13 +71,17 @@ class YtDlpUpdater(
         }
     }
 
+    /** De huidige versie. Start die niet, dan wordt eerst de meegeleverde versie teruggezet. */
+    private suspend fun workingVersion(): String? = try {
+        engine.installedVersion()
+    } catch (e: FidyoException) {
+        Log.w("YtDlpUpdater", "yt-dlp start niet en wordt hersteld", e)
+        gate.tryExclusive { engine.restoreBundled() }?.let { engine.installedVersion() }
+    }
+
     /** Zet de vorige versie terug als de nieuwe niet start, zodat de app altijd bruikbaar blijft. */
     private suspend fun swap(staged: File): UpdateResult {
-        val backup = File(context.cacheDir, "yt-dlp-backup")
-        withContext(Dispatchers.IO) {
-            binary.copyTo(backup, overwrite = true)
-            staged.copyTo(binary, overwrite = true)
-        }
+        withContext(Dispatchers.IO) { engine.binary.install(staged) }
         var works = false
         try {
             works = engine.installedVersion().isNotEmpty()
@@ -89,8 +89,7 @@ class YtDlpUpdater(
             // Wordt hieronder hersteld.
         } finally {
             withContext(NonCancellable + Dispatchers.IO) {
-                if (!works) backup.copyTo(binary, overwrite = true)
-                backup.delete()
+                if (works) engine.binary.confirm() else engine.binary.rollback()
             }
         }
         return if (works) UpdateResult.UPDATED else UpdateResult.FAILED

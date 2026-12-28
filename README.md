@@ -14,17 +14,18 @@ Alles draait op de telefoon zelf: geen server, account, advertenties of tracking
 ## Functies
 
 - Video als MP4 of geluid als MP3, met vooraf de geschatte grootte.
-- Vooraf een stuk kiezen en bekijken; alleen dat stuk wordt bewaard. De hele video wordt daarvoor
-  wel eerst opgehaald.
+- Vooraf een stuk kiezen tot op een tiende seconde, met beeldjes en een voorbeeld. Alleen dat stuk wordt
+  opgehaald; lukt dat niet, dan haalt FIDYO de hele video op en knipt daarna.
+- Afspeellijsten en berichten met meerdere video's of foto's: aanvinken wat je wilt.
+- Titel, artiest en hoes van een MP3 aanpassen.
 - Downloaden met één tik via het deelmenu van een andere app.
-- Wachtrij, geschiedenis en opnieuw proberen.
+- Drie downloads tegelijk, met wachtrij, geschiedenis en opnieuw proberen.
+- FIDYO werkt zichzelf bij vanuit de app.
 
 ## Installeren
 
-Download de APK bij **Actions**, open de nieuwste run en kies onder *Artifacts*:
-
-- `FIDYO-arm64`: voor vrijwel elke telefoon vanaf ongeveer 2017.
-- `FIDYO-universeel`: werkt op alle toestellen, maar is ruim twee keer zo groot.
+Download de APK bij **Releases**. `arm64` past op vrijwel elke telefoon vanaf ongeveer 2017; `universeel`
+werkt op alle toestellen, maar is ruim twee keer zo groot. Daarna meldt de app zelf nieuwe versies.
 
 Vereist Android 8.0 of hoger.
 
@@ -51,16 +52,22 @@ python3 tools/testserver.py MAP
 | `engine` | yt-dlp uitvoeren en bijwerken, en knippen met FFmpeg |
 | `download` | Wachtrij, achtergronddienst en meldingen |
 | `data` | Geschiedenis, instellingen en opslag in Download/FIDYO |
+| `update` | Nieuwe versies van FIDYO zoeken en installeren |
 | `ui` | Schermen; kleuren en letters staan in `ui/theme`, herbruikbare onderdelen in `ui/components` |
 
 Het uiterlijk volgt de [ontwerpgids](docs/ontwerpgids.md) (Maatje). Knippen, het venster in het deelmenu
 en de status na het starten van een download staan daar niet in en volgen dezelfde stijl.
 
-## Ondertekenen
+## Uitbrengen
 
-Zonder instellingen gebruikt de build de testsleutel in `signing/`. Die is openbaar en alleen voor
-eigen gebruik. Voor publicatie stel je in GitHub de secrets `FIDYO_KEYSTORE_BASE64`,
-`FIDYO_KEYSTORE_PASSWORD`, `FIDYO_KEY_ALIAS` en `FIDYO_KEY_PASSWORD` in.
+1. Verhoog `versionCode` en `versionName` in `app/build.gradle.kts`.
+2. Zet onder hetzelfde versienummer een korte tekst in `WIJZIGINGEN.md`; die staat ook in de app.
+3. Push naar `main`. GitHub Actions test, bouwt, ondertekent en maakt de release. De app vindt die via
+   `update.json`.
+
+Hiervoor is het secret `FIDYO_SLEUTEL` nodig: het wachtwoord en de sleutel in base64, gescheiden door een
+dubbele punt. Zonder dit secret gebruikt de build de openbare testsleutel uit `signing/` en komt er geen
+release. Android accepteert alleen updates die met dezelfde sleutel zijn ondertekend.
 
 ## Licentie
 

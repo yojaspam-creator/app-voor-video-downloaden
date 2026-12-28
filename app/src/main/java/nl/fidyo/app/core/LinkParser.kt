@@ -3,7 +3,12 @@ package nl.fidyo.app.core
 import java.net.URI
 
 sealed interface LinkResult {
-    data class Valid(val url: String, val platform: Platform) : LinkResult
+    data class Valid(
+        val url: String,
+        val platform: Platform,
+        /** Er kunnen meerdere video's achter zitten: een afspeellijst of een bericht. */
+        val several: Boolean = false,
+    ) : LinkResult
     data class Invalid(val error: FidyoError) : LinkResult
 }
 
@@ -40,7 +45,7 @@ object LinkParser {
         val segments = uri.path.orEmpty().split('/').filter { it.isNotEmpty() }
         return when {
             host.isDomain("youtube.com") || host.isDomain("youtube-nocookie.com") ->
-                youtube(youtubeIdFrom(uri, segments))
+                youtube(youtubeIdFrom(uri, segments), listFrom(uri), segments.firstOrNull() == "playlist")
             host.isDomain("youtu.be") -> youtube(segments.firstOrNull())
             host.isDomain("tiktok.com") -> tiktok(host, segments)
             host.isDomain("instagram.com") -> instagram(segments)
@@ -54,9 +59,24 @@ object LinkParser {
         else -> null
     }
 
-    private fun youtube(id: String?): LinkResult =
-        if (id != null && youtubeId.matches(id)) {
-            LinkResult.Valid("https://www.youtube.com/watch?v=$id", Platform.YOUTUBE)
+    /** Mixen (RD), Later bekijken (WL) en Vind ik leuk (LL) zijn eindeloos of alleen voor jezelf. */
+    private fun listFrom(uri: URI): String? = uri.rawQuery.orEmpty().split('&')
+        .firstOrNull { it.startsWith("list=") }?.removePrefix("list=")
+        ?.takeIf { idSegment.matches(it) && !it.startsWith("RD") && it !in setOf("WL", "LL") }
+
+    /** De afspeellijst waarin de video van deze link is geopend. */
+    fun playlistOf(url: String): String? = runCatching { URI(url) }.getOrNull()
+        ?.takeIf { it.host?.isDomain("youtube.com") == true && it.path == "/watch" }
+        ?.let(::listFrom)?.let(::playlistUrl)
+
+    private fun playlistUrl(list: String) = "https://www.youtube.com/playlist?list=$list"
+
+    private fun youtube(id: String?, list: String? = null, isPlaylist: Boolean = false): LinkResult =
+        if (isPlaylist && list != null) {
+            LinkResult.Valid(playlistUrl(list), Platform.YOUTUBE, several = true)
+        } else if (id != null && youtubeId.matches(id)) {
+            val rest = list?.let { "&list=$it" }.orEmpty()
+            LinkResult.Valid("https://www.youtube.com/watch?v=$id$rest", Platform.YOUTUBE)
         } else {
             LinkResult.Invalid(FidyoError.NOT_A_SINGLE_VIDEO)
         }
@@ -83,7 +103,8 @@ object LinkParser {
         if (path.size < 2 || !path.all(idSegment::matches)) {
             return LinkResult.Invalid(FidyoError.NOT_A_SINGLE_VIDEO)
         }
-        return LinkResult.Valid("https://www.instagram.com/${path.take(3).joinToString("/")}/", Platform.INSTAGRAM)
+        val several = path.none { it in setOf("reel", "reels", "tv") }
+        return LinkResult.Valid("https://www.instagram.com/${path.take(3).joinToString("/")}/", Platform.INSTAGRAM, several)
     }
 
     /** Exacte domeincontrole, zodat bijvoorbeeld "nep-youtube.com" niet wordt geaccepteerd. */

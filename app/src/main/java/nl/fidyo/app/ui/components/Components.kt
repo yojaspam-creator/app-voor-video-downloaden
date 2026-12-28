@@ -56,6 +56,7 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import nl.fidyo.app.R
 import nl.fidyo.app.core.MediaFormat
+import nl.fidyo.app.ui.iconRes
 import nl.fidyo.app.ui.theme.FidyoType
 import nl.fidyo.app.ui.theme.LocalFidyoLook
 
@@ -167,7 +168,7 @@ fun Thumbnail(
         contentAlignment = Alignment.Center,
     ) {
         Icon(
-            painterResource(if (format == MediaFormat.MP3) R.drawable.ic_audio else R.drawable.ic_video),
+            painterResource(format.iconRes),
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.size(24.dp),

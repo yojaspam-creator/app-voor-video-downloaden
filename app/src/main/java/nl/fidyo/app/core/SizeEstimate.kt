@@ -17,11 +17,12 @@ data class FormatInfo(
 fun MediaInfo.estimatedSize(options: DownloadOptions): Long? {
     val full = when (options.format) {
         MediaFormat.MP3 -> durationSeconds?.let { it * options.audioBitrate.kbps * 125L }
+        MediaFormat.JPG -> null
         MediaFormat.MP4 -> videoSize(options.videoQuality.maxHeight)
     } ?: return null
     val trim = options.trim ?: return full
     val duration = durationSeconds ?: return null
-    return full * trim.seconds / duration
+    return full * trim.lengthMs / (duration * 1000L)
 }
 
 private fun MediaInfo.videoSize(limit: Int?): Long? {

@@ -34,6 +34,10 @@ import coil3.compose.AsyncImagePreviewHandler
 import coil3.compose.LocalAsyncImagePreviewHandler
 import java.io.File
 import nl.fidyo.app.core.AudioBitrate
+import nl.fidyo.app.ui.home.TagDialog
+import nl.fidyo.app.core.MediaCollection
+import nl.fidyo.app.core.CollectionItem
+import nl.fidyo.app.core.AudioTags
 import nl.fidyo.app.core.DownloadOptions
 import nl.fidyo.app.core.DownloadProgress
 import nl.fidyo.app.core.FidyoError
@@ -64,6 +68,9 @@ import nl.fidyo.app.ui.settings.SettingsActions
 import nl.fidyo.app.ui.settings.SettingsScreen
 import nl.fidyo.app.ui.share.ShareSheet
 import nl.fidyo.app.ui.theme.FidyoTheme
+import nl.fidyo.app.ui.update.UpdateBanner
+import nl.fidyo.app.update.AppRelease
+import nl.fidyo.app.update.AppUpdate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -148,14 +155,14 @@ class ScreensTest {
         active: ActiveDownload? = null,
         actions: DownloadActions = DownloadActions(),
     ) = show(Tab.HOME) {
-        HomeScreen(HomeState(preview = Preview.Started(info, download)), false, it, HomeActions(), active, actions)
+        HomeScreen(HomeState(preview = Preview.Started(info, download)), false, it, HomeActions(), listOfNotNull(active), actions)
     }
 
     private fun showDownloads(
         list: List<DownloadEntity>,
         active: ActiveDownload? = null,
         actions: DownloadActions = DownloadActions(),
-    ) = show(Tab.DOWNLOADS) { DownloadsScreen(list, active, false, it, actions) }
+    ) = show(Tab.DOWNLOADS) { DownloadsScreen(list, listOfNotNull(active), false, it, actions) }
 
     private fun entity(id: Long, title: String, status: DownloadStatus, format: MediaFormat, error: FidyoError? = null) =
         DownloadEntity(
@@ -269,20 +276,23 @@ class ScreensTest {
     @Test
     fun `de laatste stand blijft staan tot de download klaar is`() {
         val saving = ActiveDownload(4, "x", DownloadProgress(Stage.SAVING))
-        var active by mutableStateOf<ActiveDownload?>(saving)
+        var active by mutableStateOf(listOf(saving))
         show(Tab.HOME) {
             val download = entity(4, landscape.title, DownloadStatus.RUNNING, MediaFormat.MP4)
             HomeScreen(HomeState(preview = Preview.Started(landscape, download)), false, it, HomeActions(), active)
         }
         compose.onNodeWithText("Opslaan…").assertIsDisplayed()
-        active = null
+        active = emptyList()
         compose.onNodeWithText("Opslaan…").assertIsDisplayed()
     }
 
     @Test
     fun `wachten op een andere download`() {
         val queued = entity(5, landscape.title, DownloadStatus.QUEUED, MediaFormat.MP4)
-        showStarted(landscape, queued, ActiveDownload(4, "x", DownloadProgress(Stage.VIDEO, 0.45f)))
+        val others = List(3) { ActiveDownload(it + 10L, "x", DownloadProgress(Stage.VIDEO, 0.45f)) }
+        show(Tab.HOME) {
+            HomeScreen(HomeState(preview = Preview.Started(landscape, queued)), false, it, HomeActions(), others)
+        }
         compose.onNodeWithText("In wachtrij").assertIsDisplayed()
         compose.onNodeWithText("45%").assertDoesNotExist()
         save("22-status-wachtrij")
@@ -447,6 +457,115 @@ class ScreensTest {
     }
 
     @Test
+    fun `kiezen uit een afspeellijst`() {
+        val toggled = mutableListOf<Int>()
+        val items = listOf("In de Dolomieten", "Zon boven de bergen", "Een lange wandeling langs drie meren en een hut").mapIndexed { i, title ->
+            CollectionItem("https://$i", null, title, "Mila de Vries", 300 + i * 71, "x")
+        }
+        val list = Preview.Several(Platform.YOUTUBE, MediaCollection("Zomer in de bergen", "Mila de Vries", items, 3))
+        var downloads = 0
+        showHome(
+            HomeState("https://www.youtube.com/playlist?list=PL123", list, selected = setOf(1)),
+            HomeActions(download = { downloads++ }, toggleItem = { toggled += it }, selectAll = { if (it) toggled += 99 }),
+        )
+        save("50-afspeellijst")
+        compose.onNodeWithText("In de Dolomieten").performScrollTo().performClick()
+        compose.onNodeWithText("Alles selecteren").performScrollTo().performClick()
+        compose.onNodeWithText("1 downloaden").performClick()
+        assertEquals(listOf(0, 99), toggled)
+        assertEquals(1, downloads)
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp-h640dp-xhdpi", fontScale = 2f)
+    fun `bericht met foto's en grote letters`() {
+        val items = List(3) { CollectionItem("https://p", it + 1, "Strand (${it + 1})", "mila", null, "x", isPhoto = it > 0) }
+        val post = Preview.Several(Platform.INSTAGRAM, MediaCollection("Strand", "mila", items, 3))
+        showHome(HomeState("https://www.instagram.com/p/abc/", post))
+        save("51-bericht-grote-tekst")
+        compose.onNodeWithText("Kies wat je wilt downloaden").assertIsNotEnabled()
+    }
+
+    @Test
+    fun `titel, artiest en hoes aanpassen`() {
+        val chosen = mutableListOf<AudioTags?>()
+        val info = landscape.copy(title = "Mila - Bergen", uploader = "Kanaal")
+        show(Tab.HOME) { TagDialog(info, null, { null }, { chosen += it }, {}) }
+        save("52-mp3-gegevens") { ShadowDialog.getLatestDialog().window!!.decorView }
+        compose.onNodeWithText("Bergen").performTextReplacement("Hoge bergen")
+        compose.onNodeWithText("Geen hoes").performScrollTo().performClick()
+        compose.onNodeWithText("Bewaren").performScrollTo().performClick()
+        compose.onNodeWithText("Gegevens van de video gebruiken").performScrollTo().performClick()
+        assertEquals(listOf(AudioTags("Hoge bergen", "Mila", ""), null), chosen)
+    }
+
+    @Test
+    fun `mp3 met gegevens en link naar de afspeellijst`() {
+        var opened = 0
+        val url = "https://www.youtube.com/watch?v=jNQXAC9IVRw&list=PL123"
+        showHome(
+            HomeState(url, Preview.Ready(url, Platform.YOUTUBE, landscape), DownloadOptions(MediaFormat.MP3)),
+            HomeActions(openPlaylist = { opened++ }),
+        )
+        save("53-mp3-afspeellijst")
+        compose.onNodeWithText("Titel en hoes aanpassen").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Hele afspeellijst bekijken").performScrollTo().performClick()
+        assertEquals(1, opened)
+    }
+
+    @Test
+    fun `drie downloads tegelijk`() {
+        val list = List(3) { entity(it + 1L, "Video ${it + 1}", DownloadStatus.RUNNING, MediaFormat.MP4) }
+        val active = list.map { ActiveDownload(it.id, it.title, DownloadProgress(Stage.VIDEO, it.id / 4f, 2_500_000, 12)) }
+        show(Tab.DOWNLOADS) { DownloadsScreen(list, active, false, it, DownloadActions()) }
+        save("54-tegelijk")
+        compose.onNodeWithText("75%").assertIsDisplayed()
+    }
+
+    @Test
+    fun `knippen met beeldjes en knoppen voor hier`() {
+        // Een adres dat niet antwoordt: de speler blijft laden.
+        val streams = PreviewStreams(Stream("http://10.255.255.1/v.mp4"))
+        show(Tab.HOME) { TrimDialog(522_000, Trim(30_000, 75_000), {}, {}, streams) }
+        save("33-knippen-hier") { ShadowDialog.getLatestDialog().window!!.decorView }
+        compose.onNodeWithText("Stop hier").performScrollTo().performClick()
+        compose.onNodeWithText("Dit stuk bewaren").performScrollTo().assertIsEnabled()
+    }
+
+    @Test
+    fun `nieuwe versie in strook en bij instellingen`() {
+        val chosen = mutableListOf<String>()
+        val release = AppRelease("0.7.0", "Sneller en preciezer knippen.", "u", 65_000_000, null)
+        var update by mutableStateOf(AppUpdate(release))
+        showAlone {
+            FidyoScaffold(
+                Tab.HOME, {}, SnackbarHostState(),
+                banner = { UpdateBanner(update, { chosen += "bijwerken" }, { chosen += "later" }) },
+            ) { HomeScreen(HomeState(), false, it, HomeActions()) }
+        }
+        compose.onNodeWithText("Bijwerken").performClick()
+        compose.onNodeWithContentDescription("Later bijwerken").performClick()
+        assertEquals(listOf("bijwerken", "later"), chosen)
+        save("40-update-strook")
+        update = AppUpdate(release, fraction = 0.4f)
+        compose.onNodeWithText("Update ophalen: 40%").assertIsDisplayed()
+        compose.onNodeWithText("Bijwerken").assertDoesNotExist()
+    }
+
+    @Test
+    fun `nieuwe versie bovenaan instellingen`() {
+        var started = 0
+        val update = AppUpdate(AppRelease("0.7.0", "Sneller en preciezer knippen.", "u", 65_000_000, null))
+        show(Tab.SETTINGS) {
+            SettingsScreen(Settings(), false, false, it, SettingsActions(updateApp = { started++ }), update)
+        }
+        save("41-update-instellingen")
+        compose.onNodeWithText("Bijwerken").performClick()
+        assertEquals(1, started)
+        compose.onNodeWithText("Zoeken naar updates").assertDoesNotExist()
+    }
+
+    @Test
     fun `standaardkeuze aanpassen`() {
         val chosen = mutableListOf<DownloadOptions>()
         show(Tab.SETTINGS) { SettingsScreen(Settings(), false, false, it, SettingsActions(defaults = { chosen += it })) }
@@ -533,21 +652,23 @@ class ScreensTest {
     @Test
     fun `stuk kiezen om te bewaren`() {
         val chosen = mutableListOf<Trim?>()
-        show(Tab.HOME) { TrimDialog(522, Trim(30, 75), { chosen += it }, {}) }
+        show(Tab.HOME) { TrimDialog(522_000, Trim(30_000, 75_000), { chosen += it }, {}) }
         save("30-knippen") { ShadowDialog.getLatestDialog().window!!.decorView }
         compose.onNodeWithText("Je bewaart 0:45.").assertIsDisplayed()
         compose.onNodeWithText("Tot").performTextReplacement("9.00")
         compose.onNodeWithText("Dit stuk bewaren").assertIsNotEnabled()
-        compose.onNodeWithText("Tot").performTextReplacement("1.10")
-        compose.onNodeWithText("Dit stuk bewaren").performClick()
-        compose.onNodeWithText("Hele video").performClick()
-        assertEquals(listOf(Trim(30, 70), null), chosen)
+        compose.onNodeWithText("Tot").performTextReplacement("1.10,1")
+        compose.onNodeWithContentDescription("Tot: een tiende seconde later").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Van: een tiende seconde eerder").performScrollTo().performClick()
+        compose.onNodeWithText("Dit stuk bewaren").performScrollTo().performClick()
+        compose.onNodeWithText("Hele video").performScrollTo().performClick()
+        assertEquals(listOf(Trim(29_900, 70_200), null), chosen)
     }
 
     @Test
     fun `knippen met voorbeeld dat niet laadt`() {
         val streams = PreviewStreams(Stream("file:///bestaat-niet.mp4"))
-        show(Tab.HOME) { TrimDialog(522, Trim(30, 75), {}, {}, streams) }
+        show(Tab.HOME) { TrimDialog(522_000, Trim(30_000, 75_000), {}, {}, streams) }
         compose.waitUntil(10_000) {
             ShadowLooper.idleMainLooper()
             compose.onAllNodesWithText("Voorbeeld afspelen lukt niet", substring = true).fetchSemanticsNodes().isNotEmpty()

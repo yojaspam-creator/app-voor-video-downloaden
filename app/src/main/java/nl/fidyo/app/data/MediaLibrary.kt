@@ -133,5 +133,6 @@ class MediaLibrary(private val context: Context) : MediaStorage {
     private val MediaFormat.folder get() = when (this) {
         MediaFormat.MP4 -> "FIDYO/Video"
         MediaFormat.MP3 -> "FIDYO/Audio"
+        MediaFormat.JPG -> "FIDYO/Foto"
     }
 }

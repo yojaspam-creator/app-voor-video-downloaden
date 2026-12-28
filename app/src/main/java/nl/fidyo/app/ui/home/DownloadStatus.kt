@@ -40,6 +40,7 @@ import nl.fidyo.app.core.Stage
 import nl.fidyo.app.data.DownloadEntity
 import nl.fidyo.app.data.DownloadStatus
 import nl.fidyo.app.download.ActiveDownload
+import nl.fidyo.app.download.DownloadQueue
 import nl.fidyo.app.ui.components.ActiveCard
 import nl.fidyo.app.ui.components.ActiveTrack
 import nl.fidyo.app.ui.components.ButtonKind
@@ -57,7 +58,7 @@ import nl.fidyo.app.ui.theme.FidyoType
 @Composable
 internal fun DownloadStatusView(
     started: Preview.Started,
-    active: ActiveDownload?,
+    active: List<ActiveDownload>,
     updating: Boolean,
     largeText: Boolean,
     actions: DownloadActions,
@@ -109,12 +110,12 @@ internal fun DownloadStatusView(
 }
 
 @Composable
-private fun BusyCard(download: DownloadEntity?, active: ActiveDownload?, actions: DownloadActions) {
+private fun BusyCard(download: DownloadEntity?, active: List<ActiveDownload>, actions: DownloadActions) {
     val resources = LocalResources.current
-    val waiting = download?.status == DownloadStatus.QUEUED && active != null && active.id != download.id
+    val waiting = download?.status == DownloadStatus.QUEUED && active.size >= DownloadQueue.MAX_PARALLEL
     // De nieuwe status komt net iets later binnen dan het einde van de voortgang; houd zolang de laatste stand vast.
     var last by remember(download?.status) { mutableStateOf<DownloadProgress?>(null) }
-    val progress = active?.takeIf { it.id == download?.id }?.progress ?: last
+    val progress = active.firstOrNull { it.id == download?.id }?.progress ?: last
     SideEffect { last = progress }
     val fraction = progress?.fraction
     ActiveCard {
@@ -180,7 +181,13 @@ private fun DoneCard(download: DownloadEntity, largeText: Boolean, actions: Down
                 MaterialTheme.colorScheme.onTertiary,
                 stringResource(R.string.download_done),
                 listOfNotNull(
-                    stringResource(if (download.format == MediaFormat.MP4) R.string.saved_video else R.string.saved_audio),
+                    stringResource(
+                        when (download.format) {
+                            MediaFormat.MP4 -> R.string.saved_video
+                            MediaFormat.MP3 -> R.string.saved_audio
+                            MediaFormat.JPG -> R.string.saved_photo
+                        },
+                    ),
                     download.fileSize?.let(::formatBytes),
                 ).joinToString(" · "),
             )

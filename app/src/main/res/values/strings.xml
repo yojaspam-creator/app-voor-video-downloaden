@@ -31,7 +31,6 @@
     <string name="quality_hint_h264_tiktok">Geschikt voor de meeste apparaten (H.264). Soms is de resolutie dan lager; kies in dat geval Beste.</string>
     <string name="quality_hint_best">Hoogste resolutie van deze video.</string>
     <string name="quality_hint_above_1080">Beste beeld. Speelt hij niet af? Kies 1080p.</string>
-    <string name="quality_hint_audio">Je bewaart alleen het geluid.</string>
     <string name="bitrate_kbps">%1$d kbps</string>
     <string name="download">Downloaden</string>
     <string name="approximate_size">± %1$s</string>
@@ -42,12 +41,45 @@
     <string name="trim_from">Van</string>
     <string name="trim_to">Tot</string>
     <string name="trim_length">Je bewaart %1$s.</string>
-    <string name="trim_invalid">Kies tijden tussen 0:00 en %1$s, met Van vóór Tot.</string>
+    <string name="trim_invalid">Kies tijden tussen 0:00 en %1$s, met Van minstens een halve seconde vóór Tot.</string>
     <string name="trim_apply">Dit stuk bewaren</string>
-    <string name="preview_play">Gekozen stuk afspelen</string>
+    <string name="preview_play">Afspelen</string>
+    <string name="trim_play">Stuk afspelen</string>
+    <string name="trim_start_here">Begin hier</string>
+    <string name="trim_end_here">Stop hier</string>
+    <string name="trim_earlier">%1$s: een tiende seconde eerder</string>
+    <string name="trim_later">%1$s: een tiende seconde later</string>
     <string name="pause">Pauzeren</string>
     <string name="preview_failed">Voorbeeld afspelen lukt niet bij deze video. Knippen werkt wel.</string>
     <string name="trim_slider">Begin en einde van het stuk</string>
+
+    <!-- Afspeellijst of bericht -->
+    <string name="collection_open">Hele afspeellijst bekijken</string>
+    <string name="collection_count">%1$d onderdelen</string>
+    <string name="collection_first">Eerste %1$d van %2$d</string>
+    <string name="collection_all">Alles selecteren</string>
+    <string name="collection_selected">%1$d gekozen</string>
+    <string name="collection_quality">Kwaliteit: %1$s. Aan te passen bij Instellingen.</string>
+    <string name="collection_photos">Foto\'s bewaar je als JPG.</string>
+    <string name="collection_none">Kies wat je wilt downloaden</string>
+    <plurals name="collection_download">
+        <item quantity="one">%d downloaden</item>
+        <item quantity="other">%d downloaden</item>
+    </plurals>
+    <string name="photo">Foto</string>
+
+    <!-- Gegevens van een MP3 -->
+    <string name="tags">Titel en hoes aanpassen</string>
+    <string name="tags_title">Titel, artiest en hoes</string>
+    <string name="tags_name">Titel</string>
+    <string name="tags_artist">Artiest</string>
+    <string name="tags_cover">Hoes</string>
+    <string name="tags_cover_video">Beeld van video</string>
+    <string name="tags_cover_own">Eigen afbeelding</string>
+    <string name="tags_cover_none">Geen hoes</string>
+    <string name="tags_cover_failed">Deze afbeelding kan niet worden geopend.</string>
+    <string name="tags_apply">Bewaren</string>
+    <string name="tags_reset">Gegevens van de video gebruiken</string>
 
     <!-- Venster vanuit het deelmenu -->
     <string name="share_title">Downloaden als</string>
@@ -62,6 +94,7 @@
     <string name="stage_preparing">Voorbereiden…</string>
     <string name="stage_video">Video downloaden</string>
     <string name="stage_audio">Geluid downloaden</string>
+    <string name="stage_photo">Foto downloaden</string>
     <string name="stage_processing">Bestand verwerken…</string>
     <string name="stage_trimming">Knippen…</string>
     <string name="stage_saving">Opslaan…</string>
@@ -71,10 +104,11 @@
     <string name="progress_eta_label">Nog %1$s</string>
 
     <!-- Status van een net gestarte download -->
-    <string name="queue_explanation">Begint vanzelf zodra je andere download klaar is.</string>
+    <string name="queue_explanation">Begint vanzelf zodra een van je andere downloads klaar is.</string>
     <string name="download_continues">Je kunt FIDYO verlaten; downloaden gaat door.</string>
     <string name="download_done">Klaar en opgeslagen</string>
     <string name="saved_video">Download/FIDYO/Video</string>
+    <string name="saved_photo">Download/FIDYO/Foto</string>
     <string name="saved_audio">Download/FIDYO/Audio</string>
     <string name="download_failed">Downloaden mislukt</string>
     <string name="cancelled_explanation">Er is niets opgeslagen.</string>
@@ -134,15 +168,34 @@
     <string name="about_licences">Vrije software onder GPL-3.0, met yt-dlp, FFmpeg, Python, QuickJS en AndroidX Media3. Letters: Plus Jakarta Sans en DM Sans.</string>
     <string name="designed_by" translatable="false">Designed by Youssef Ja</string>
 
+    <!-- Nieuwe versie van FIDYO -->
+    <string name="app_update_ready">FIDYO %1$s staat klaar</string>
+    <string name="app_update_start">Bijwerken</string>
+    <string name="app_update_later">Later bijwerken</string>
+    <string name="app_update_check">Zoeken naar updates</string>
+    <string name="app_update_hint">FIDYO zoekt elke dag naar een nieuwe versie.</string>
+    <string name="app_update_none">Je hebt de nieuwste versie van FIDYO.</string>
+    <string name="app_update_check_failed">Zoeken naar updates mislukt. Probeer het later opnieuw.</string>
+    <string name="app_update_downloading">Update ophalen: %1$d%%</string>
+    <string name="app_update_installing">Installeren. FIDYO sluit daarna even.</string>
+    <string name="app_update_busy">Er loopt nog een download. Werk FIDYO daarna bij.</string>
+    <string name="app_update_mobile">Bijwerken via het mobiele netwerk staat uit. Maak verbinding met wifi of pas dit aan bij Instellingen.</string>
+    <string name="app_update_failed">Bijwerken van FIDYO mislukt. Probeer het opnieuw.</string>
+    <string name="app_update_open">Tik om bij te werken.</string>
+    <string name="app_updated">FIDYO is bijgewerkt</string>
+    <string name="app_updated_open">Tik om verder te gaan.</string>
+
     <!-- Meldingen -->
+    <string name="channel_updates">Nieuwe versies van FIDYO</string>
     <string name="channel_progress">Lopende downloads</string>
     <string name="channel_finished">Voltooide downloads</string>
+    <string name="notification_several">%1$d downloads bezig</string>
     <string name="notification_done">Download voltooid</string>
 
     <!-- Fouten -->
     <string name="error_invalid_link">Dit is geen geldige link. Kopieer de link opnieuw en plak hem hier.</string>
     <string name="error_unsupported_site">FIDYO werkt niet met links van deze website. Gebruik een link uit een andere videoapp.</string>
-    <string name="error_not_a_single_video">Deze link gaat niet naar één video. Open de video zelf en kopieer daar de link.</string>
+    <string name="error_not_a_single_video">Deze link gaat naar een profiel of kanaal. Open de video of afspeellijst zelf en kopieer daar de link.</string>
     <string name="error_no_internet">Geen internetverbinding. Controleer je wifi of mobiele netwerk en probeer het opnieuw.</string>
     <string name="error_mobile_data_off">Downloaden via het mobiele netwerk staat uit. Maak verbinding met wifi of pas dit aan bij Instellingen.</string>
     <string name="error_private_video">Deze video is privé. Je kunt hem niet downloaden.</string>
@@ -151,7 +204,7 @@
     <string name="error_bot_check">De site vraagt om een extra controle. Probeer het later, wissel tussen wifi en mobiel netwerk, of werk yt-dlp bij.</string>
     <string name="error_geo_blocked">Deze video is niet beschikbaar in jouw land.</string>
     <string name="error_live_stream">Livestreams en geplande video\'s kunnen pas na afloop worden gedownload.</string>
-    <string name="error_no_video">Er zit geen video in dit bericht.</string>
+    <string name="error_no_video">Er zit geen video of foto in dit bericht die FIDYO kan ophalen.</string>
     <string name="error_drm_protected">Deze video is beveiligd met DRM en kan niet worden gedownload.</string>
     <string name="error_rate_limited">Er zijn te veel verzoeken gedaan. Wacht een paar minuten en probeer het opnieuw.</string>
     <string name="error_no_space">Er is te weinig opslagruimte. Maak ruimte vrij en probeer het opnieuw.</string>

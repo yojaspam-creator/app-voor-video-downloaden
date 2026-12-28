@@ -69,6 +69,7 @@ fun FidyoScaffold(
     tab: Tab,
     onTab: (Tab) -> Unit,
     snackbar: SnackbarHostState,
+    banner: @Composable () -> Unit = {},
     content: @Composable (PaddingValues) -> Unit,
 ) {
     val glowEnd = with(LocalDensity.current) { 365.dp.toPx() }
@@ -80,7 +81,12 @@ fun FidyoScaffold(
         modifier = Modifier.background(background),
         containerColor = Color.Transparent,
         contentColor = MaterialTheme.colorScheme.onBackground,
-        bottomBar = { NavigationBar(tab, onTab) },
+        bottomBar = {
+            Column {
+                banner()
+                NavigationBar(tab, onTab)
+            }
+        },
         snackbarHost = { SnackbarHost(snackbar) },
         contentWindowInsets = systemSpace.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
         content = content,

@@ -42,14 +42,18 @@ object MediaInfoParser {
         } catch (e: Exception) {
             throw FidyoException(FidyoError.OUTDATED, "Videogegevens niet leesbaar", e)
         }
+        return parse(root)
+    }
+
+    fun parse(root: JsonObject): MediaInfo {
         val formats = (root["formats"] as? JsonArray).orEmpty().filterIsInstance<JsonObject>()
         val duration = root.number("duration")
         val sizes = formats
             .filter { it.text("vcodec") != "none" }
             .map { it.number("width")?.toInt() to it.number("height")?.toInt() }
         return MediaInfo(
-            title = root.text("title") ?: root.text("id") ?: "Video",
-            uploader = root.text("channel") ?: root.text("uploader") ?: root.text("creator"),
+            title = title(root),
+            uploader = uploader(root),
             durationSeconds = duration?.toInt()?.takeIf { it > 0 },
             thumbnailUrl = root.text("thumbnail"),
             isLive = root.text("live_status") in setOf("is_live", "is_upcoming"),
@@ -61,6 +65,18 @@ object MediaInfoParser {
             formats = formats.map { it.toFormat(duration) },
         )
     }
+
+    /** Bij Instagram heet alles "Video by naam"; het begin van het bijschrift zegt meer. */
+    fun title(root: JsonObject): String {
+        val title = root.text("title")
+        val generic = title == null || title.startsWith("Video by ") || title.startsWith("Post by ")
+        val caption = root.text("description")?.lineSequence()?.map { it.trim() }?.firstOrNull { it.isNotEmpty() }
+        return caption?.takeIf { generic }?.take(MAX_CAPTION)?.trim() ?: title ?: root.text("id") ?: "Video"
+    }
+
+    fun uploader(root: JsonObject): String? = root.text("channel") ?: root.text("uploader") ?: root.text("creator")
+
+    private const val MAX_CAPTION = 80
 
     private fun JsonObject.toFormat(duration: Double?) = FormatInfo(
         height = listOfNotNull(number("width"), number("height")).minOrNull()?.toInt(),

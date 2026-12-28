@@ -5,6 +5,7 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import java.io.File
+import java.util.Collections
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -18,6 +19,8 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
+import nl.fidyo.app.core.AudioTags
+import nl.fidyo.app.core.CollectionItem
 import nl.fidyo.app.core.DownloadOptions
 import nl.fidyo.app.core.DownloadProgress
 import nl.fidyo.app.core.FidyoError
@@ -69,16 +72,19 @@ class DownloadQueueTest {
     private class FakeEngine(
         val action: suspend (url: String, onProgress: (DownloadProgress) -> Unit) -> Unit = { _, _ -> },
     ) : MediaEngine {
-        val order = mutableListOf<String>()
-        override suspend fun fetchInfo(url: String) =
+        val order: MutableList<String> = Collections.synchronizedList(mutableListOf())
+        val items: MutableList<Int?> = Collections.synchronizedList(mutableListOf())
+        override suspend fun fetchInfo(url: String, item: Int?) =
             MediaInfo("Echte titel", "Maker", 60, null, url.endsWith("live"), listOf(720))
         override suspend fun download(
             url: String,
             options: DownloadOptions,
             directory: File,
+            item: Int?,
             onProgress: (DownloadProgress) -> Unit,
         ): File {
             order += url
+            items += item
             directory.mkdirs()
             val file = directory.resolve("media.mp4").apply { writeText("inhoud") }
             action(url, onProgress)
@@ -124,19 +130,70 @@ class DownloadQueueTest {
         queue.processAll()
 
         assertEquals(3, serviceStarts)
-        assertEquals(listOf("https://a", "https://b", "https://c"), engine.order)
+        assertEquals(setOf("https://a", "https://b", "https://c"), engine.order.toSet())
         val downloads = queue.downloads.first()
         assertTrue(downloads.all { it.status == DownloadStatus.DONE && it.fileSize == 6L })
         assertEquals("content://test/a", queue.byTitle("a").fileUri)
         assertEquals(3, finished.size)
-        assertNull(queue.active.value)
+        assertTrue(queue.active.value.isEmpty())
         assertTrue("tijdelijke bestanden zijn opgeruimd", folder.root.list().orEmpty().isEmpty())
+    }
+
+    @Test
+    fun `voert drie downloads tegelijk uit en start de volgende zodra er een klaar is`() = runBlocking {
+        val gates = listOf("a", "b", "c", "d").associateWith { CompletableDeferred<Unit>() }
+        val queue = queue(FakeEngine { url, onProgress ->
+            onProgress(DownloadProgress(nl.fidyo.app.core.Stage.VIDEO, 0.5f))
+            gates.getValue(url.takeLast(1)).await()
+        })
+        gates.keys.forEach { queue.add(it) }
+        val work = launch(Dispatchers.Default) { queue.processAll() }
+        queue.active.first { it.size == 3 }
+        assertEquals(DownloadStatus.QUEUED, queue.byTitle("d").status)
+        gates.getValue("b").complete(Unit)
+        assertEquals(listOf("a", "c", "d"), queue.active.first { list -> list.any { it.title == "d" } }.map { it.title })
+        queue.cancel(queue.byTitle("a").id)
+        gates.values.forEach { it.complete(Unit) }
+        work.join()
+        assertEquals(
+            listOf(DownloadStatus.CANCELLED, DownloadStatus.DONE, DownloadStatus.DONE, DownloadStatus.DONE),
+            gates.keys.map { queue.byTitle(it).status },
+        )
+    }
+
+    @Test
+    fun `onderdelen van een bericht houden hun plek en foto's worden jpg`() = runBlocking {
+        val engine = FakeEngine()
+        val queue = queue(engine)
+        val items = listOf(
+            CollectionItem("https://post", 2, "Strand (2)", "Mila", null, null),
+            CollectionItem("https://post", 3, "Strand (3)", "Mila", null, "x", isPhoto = true),
+            CollectionItem("https://los", null, "Eigen video", "Mila", 10, null),
+        )
+        queue.enqueueAll(items, Platform.INSTAGRAM, DownloadOptions(MediaFormat.MP3))
+        assertEquals("één seintje aan de dienst", 1, serviceStarts)
+        queue.processAll()
+        assertEquals(setOf(2, 3, null), engine.items.toSet())
+        assertEquals(MediaFormat.JPG, queue.byTitle("Strand (3)").format)
+        assertEquals(MediaFormat.MP3, queue.byTitle("Strand (2)").format)
+        assertEquals(DownloadStatus.DONE, queue.byTitle("Echte titel").status)
+    }
+
+    @Test
+    fun `eigen titel en artiest blijven bij de download`() = runBlocking {
+        val queue = queue(FakeEngine())
+        val options = DownloadOptions(MediaFormat.MP3, tags = AudioTags("Nummer", "Zanger", ""))
+        queue.enqueue("https://a", Platform.YOUTUBE, MediaInfo("Clip", "Kanaal", 9, null, false, emptyList()), options)
+        queue.processAll()
+        val done = queue.byTitle("Nummer")
+        assertEquals("Zanger", done.uploader)
+        assertEquals(options, done.options)
     }
 
     @Test
     fun `direct downloaden haalt de titel onderweg op`() = runBlocking {
         val queue = queue(FakeEngine())
-        val options = DownloadOptions(trim = Trim(5, 20))
+        val options = DownloadOptions(trim = Trim(5_300, 20_000))
         val id = queue.enqueueDirect("https://a", Platform.TIKTOK, "Video van TikTok", options)
         val live = queue.enqueueDirect("https://live", Platform.YOUTUBE, "Video van YouTube", options)
         assertEquals("Video van TikTok", queue.observe(id).first()!!.title)
@@ -179,25 +236,20 @@ class DownloadQueueTest {
     }
 
     @Test
-    fun `annuleren stopt de lopende download en gaat door met de volgende`() = runBlocking {
-        val started = CompletableDeferred<Unit>()
-        val queue = queue(FakeEngine { url, _ ->
-            if (url.endsWith("a")) {
-                started.complete(Unit)
-                awaitCancellation()
-            }
-        })
-        queue.add("a")
-        queue.add("b")
-        queue.add("c")
+    fun `annuleren stopt een lopende en een wachtende download en laat de rest doorgaan`() = runBlocking {
+        val rest = CompletableDeferred<Unit>()
+        val queue = queue(FakeEngine { url, _ -> if (url.endsWith("a")) awaitCancellation() else rest.await() })
+        listOf("a", "b", "c", "d").forEach { queue.add(it) }
         val work = launch(Dispatchers.Default) { queue.processAll() }
-        started.await()
-        queue.cancel(queue.byTitle("c").id)
+        queue.active.first { it.size == 3 }
+        queue.cancel(queue.byTitle("d").id)
         queue.cancel(queue.byTitle("a").id)
+        rest.complete(Unit)
         work.join()
         assertEquals(DownloadStatus.CANCELLED, queue.byTitle("a").status)
         assertEquals(DownloadStatus.DONE, queue.byTitle("b").status)
-        assertEquals(DownloadStatus.CANCELLED, queue.byTitle("c").status)
+        assertEquals(DownloadStatus.DONE, queue.byTitle("c").status)
+        assertEquals(DownloadStatus.CANCELLED, queue.byTitle("d").status)
         assertTrue(folder.root.list().orEmpty().isEmpty())
     }
 

@@ -1,6 +1,7 @@
 package nl.fidyo.app
 
 import android.app.NotificationManager
+import android.graphics.Bitmap
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.provider.MediaStore
@@ -17,6 +18,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import nl.fidyo.app.core.AudioTags
 import nl.fidyo.app.core.DownloadOptions
 import nl.fidyo.app.core.DownloadProgress
 import nl.fidyo.app.core.FidyoError
@@ -60,7 +62,7 @@ class EngineOnDeviceTest {
         val folder = File(context.noBackupFilesDir, "test-$format").apply { deleteRecursively() }
         val progress = ConcurrentLinkedQueue<DownloadProgress>()
         try {
-            check(engine.download("$server/clip.mp4", DownloadOptions(format), folder, progress::add), progress)
+            check(engine.download("$server/clip.mp4", DownloadOptions(format), folder, null, progress::add), progress)
         } finally {
             folder.deleteRecursively()
         }
@@ -110,9 +112,9 @@ class EngineOnDeviceTest {
 
     @Test
     fun knippenBewaartAlleenHetGekozenStuk() = runBlocking {
-        for (format in MediaFormat.entries) {
+        for (format in MediaFormat.choices) {
             val folder = File(context.noBackupFilesDir, "test-knip-$format").apply { deleteRecursively() }
-            val options = DownloadOptions(format, trim = Trim(2, 5))
+            val options = DownloadOptions(format, trim = Trim(2_300, 5_300))
             val file = engine.download("$server/clip.mp4", options, folder) {}
             val metadata = MediaMetadataRetriever().apply { setDataSource(file.path) }
             val duration = metadata.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)!!.toLong()
@@ -121,10 +123,44 @@ class EngineOnDeviceTest {
             folder.deleteRecursively()
         }
         val folder = File(context.noBackupFilesDir, "test-knip-begin").apply { deleteRecursively() }
-        val file = engine.download("$server/clip.mp4", DownloadOptions(trim = Trim(0, 3)), folder) {}
+        val file = engine.download("$server/clip.mp4", DownloadOptions(trim = Trim(0, 3_000)), folder) {}
         val duration = MediaMetadataRetriever().apply { setDataSource(file.path) }
             .extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)!!.toLong()
         assertTrue("vanaf het begin duurt $duration ms", duration in 2800..3400)
+        folder.deleteRecursively()
+        Unit
+    }
+
+    @Test
+    fun alleenHetGekozenStukWordtOpgehaald() = runBlocking {
+        val folder = File(context.noBackupFilesDir, "test-stuk").apply { deleteRecursively() }
+        for (format in MediaFormat.choices) {
+            val stages = ConcurrentLinkedQueue<Stage>()
+            val file = engine.download("$server/clip.mp4", DownloadOptions(format, trim = Trim(1_500, 4_200)), folder) {
+                stages += it.stage
+            }
+            assertEquals("niet via de hele video", "stuk", file.parentFile!!.name)
+            assertTrue("$stages", Stage.TRIMMING !in stages)
+        }
+        folder.deleteRecursively()
+        Unit
+    }
+
+    @Test
+    fun eigenTitelArtiestEnHoes() = runBlocking {
+        val folder = File(context.noBackupFilesDir, "test-gegevens").apply { deleteRecursively() }
+        val cover = File(context.cacheDir, "hoes.jpg")
+        cover.outputStream().use {
+            Bitmap.createBitmap(300, 300, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.JPEG, 90, it)
+        }
+        for (path in listOf(cover.path, "")) {
+            val options = DownloadOptions(MediaFormat.MP3, tags = AudioTags("Mijn \"nummer\"", "Zangér", path))
+            val file = engine.download("$server/clip.mp4", options, folder) {}
+            val metadata = MediaMetadataRetriever().apply { setDataSource(file.path) }
+            assertEquals("Mijn \"nummer\"", metadata.extractMetadata(MediaMetadataRetriever.METADATA_KEY_TITLE))
+            assertEquals("Zangér", metadata.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ARTIST))
+            assertEquals(path.isNotEmpty(), metadata.embeddedPicture != null)
+        }
         folder.deleteRecursively()
         Unit
     }
@@ -136,11 +172,11 @@ class EngineOnDeviceTest {
         withContext(Dispatchers.Main) {
             val player = ClipPlayer(context, PreviewStreams(Stream(Uri.fromFile(file).toString())))
             try {
-                player.select(Trim(2, 4))
+                player.seek(2000)
                 withTimeout(60_000) { while (player.loading) delay(50) }
-                player.toggle()
+                player.play(Trim(2_000, 4_000))
                 assertTrue(player.playing)
-                var highest = 0L
+                var highest = 0
                 withTimeout(60_000) {
                     while (player.playing) {
                         player.update()
@@ -150,7 +186,7 @@ class EngineOnDeviceTest {
                 }
                 assertTrue("mislukt", !player.failed)
                 assertTrue("kwam tot $highest ms", highest in 3500..4000)
-                assertEquals("staat weer aan het begin", 2000L, player.positionMs)
+                assertEquals("staat weer aan het begin", 2000, player.positionMs)
             } finally {
                 player.release()
             }

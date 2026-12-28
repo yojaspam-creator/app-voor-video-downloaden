@@ -17,8 +17,12 @@ android {
         applicationId = "nl.fidyo.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 5
-        versionName = "0.5.0"
+        versionCode = 7
+        versionName = "0.7.0"
+        // Voor een kopie van FIDYO in een ander project: -PupdateUrl=…
+        val updateUrl = providers.gradleProperty("updateUrl")
+            .getOrElse("https://github.com/yojaspam-creator/app-voor-video-downloaden/releases/latest/download/update.json")
+        buildConfigField("String", "UPDATE_URL", "\"$updateUrl\"")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -27,8 +31,8 @@ android {
             if (releaseKeystore != null) {
                 storeFile = file(releaseKeystore)
                 storePassword = System.getenv("FIDYO_KEYSTORE_PASSWORD")
-                keyAlias = System.getenv("FIDYO_KEY_ALIAS")
-                keyPassword = System.getenv("FIDYO_KEY_PASSWORD")
+                keyAlias = "fidyo"
+                keyPassword = storePassword
             } else {
                 storeFile = rootProject.file("signing/fidyo-test.jks")
                 storePassword = "fidyo-test"

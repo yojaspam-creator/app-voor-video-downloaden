@@ -4,8 +4,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class LinkParserTest {
-    private fun assertValid(input: String, url: String, platform: Platform) =
-        assertEquals(input, LinkResult.Valid(url, platform), LinkParser.parse(input))
+    private fun assertValid(input: String, url: String, platform: Platform, several: Boolean = false) =
+        assertEquals(input, LinkResult.Valid(url, platform, several), LinkParser.parse(input))
 
     private fun assertInvalid(input: String, error: FidyoError) =
         assertEquals(input, LinkResult.Invalid(error), LinkParser.parse(input))
@@ -18,13 +18,22 @@ class LinkParserTest {
             "https://youtu.be/jNQXAC9IVRw?si=abc123",
             "https://m.youtube.com/watch?app=desktop&v=jNQXAC9IVRw&t=10s",
             "https://music.youtube.com/watch?v=jNQXAC9IVRw&list=RDAMVM",
-            "https://www.youtube.com/watch?v=jNQXAC9IVRw&list=PL123&index=2",
             "https://youtube.com/shorts/jNQXAC9IVRw?feature=share",
             "https://www.youtube.com/live/jNQXAC9IVRw",
             "https://www.youtube.com/embed/jNQXAC9IVRw",
             "youtu.be/jNQXAC9IVRw",
             "HTTPS://YOUTU.BE/jNQXAC9IVRw",
         ).forEach { assertValid(it, expected, Platform.YOUTUBE) }
+    }
+
+    @Test
+    fun `herkent afspeellijsten en onthoudt ze bij een video`() {
+        val list = "https://www.youtube.com/playlist?list=PL123"
+        assertValid("https://m.youtube.com/playlist?list=PL123&si=x", list, Platform.YOUTUBE, several = true)
+        val video = "https://www.youtube.com/watch?v=jNQXAC9IVRw&list=PL123"
+        assertValid("$video&index=2", video, Platform.YOUTUBE)
+        assertEquals(list, LinkParser.playlistOf(video))
+        assertEquals(null, LinkParser.playlistOf("https://www.youtube.com/watch?v=jNQXAC9IVRw"))
     }
 
     @Test
@@ -44,7 +53,7 @@ class LinkParserTest {
         val reel = "https://www.instagram.com/reel/Chunk8-jurw/"
         assertValid("https://www.instagram.com/reel/Chunk8-jurw/?igsh=MWx=", reel, Platform.INSTAGRAM)
         assertValid("https://instagram.com/maker/reel/Chunk8-jurw", reel, Platform.INSTAGRAM)
-        assertValid("https://www.instagram.com/p/aye83DjauH/", "https://www.instagram.com/p/aye83DjauH/", Platform.INSTAGRAM)
+        assertValid("https://www.instagram.com/p/aye83DjauH/", "https://www.instagram.com/p/aye83DjauH/", Platform.INSTAGRAM, several = true)
         assertValid(
             "https://www.instagram.com/share/reel/BAabc12/",
             "https://www.instagram.com/share/reel/BAabc12/",
@@ -81,7 +90,7 @@ class LinkParserTest {
     fun `vraagt om een enkele video bij kanalen, profielen en afspeellijsten`() {
         listOf(
             "https://www.youtube.com/@kanaal",
-            "https://www.youtube.com/playlist?list=PL123",
+            "https://www.youtube.com/playlist?list=WL",
             "https://www.youtube.com/watch?v=tekort",
             "https://www.tiktok.com/@maker",
             "https://www.instagram.com/maker/",

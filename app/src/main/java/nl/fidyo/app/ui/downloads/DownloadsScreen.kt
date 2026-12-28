@@ -120,7 +120,7 @@ fun DownloadsRoute(viewModel: DownloadsViewModel, padding: PaddingValues, onMess
 @Composable
 fun DownloadsScreen(
     downloads: List<DownloadEntity>,
-    active: ActiveDownload?,
+    active: List<ActiveDownload>,
     updating: Boolean,
     padding: PaddingValues,
     actions: DownloadActions,
@@ -138,8 +138,13 @@ fun DownloadsScreen(
             Modifier.widthIn(max = MaxContentWidth).fillMaxSize(),
             contentPadding = PaddingValues(start = CardMargin, end = CardMargin, bottom = 24.dp),
         ) {
-            items(running, key = { it.id }) {
-                RunningCard(it, active?.takeIf { active -> active.id == it.id }?.progress, actions)
+            itemsIndexed(running, key = { _, download -> download.id }) { index, download ->
+                RunningCard(
+                    download,
+                    active.firstOrNull { it.id == download.id }?.progress,
+                    actions,
+                    Modifier.padding(top = if (index == 0) 0.dp else 12.dp),
+                )
             }
             title(R.string.section_queue, queued, first = running.isEmpty(), icon = R.drawable.ic_queue)
             items(queued, key = { it.id }) { QueuedCard(it, actions, Modifier.padding(top = 12.dp)) }
@@ -200,12 +205,17 @@ private fun EmptyList(onNew: () -> Unit) {
 }
 
 @Composable
-private fun RunningCard(download: DownloadEntity, progress: DownloadProgress?, actions: DownloadActions) {
+private fun RunningCard(
+    download: DownloadEntity,
+    progress: DownloadProgress?,
+    actions: DownloadActions,
+    modifier: Modifier,
+) {
     val resources = LocalResources.current
     val stage = progress?.stage ?: Stage.PREPARING
     val fraction = progress?.fraction
     val content = LocalFidyoLook.current.onActive
-    ActiveCard {
+    ActiveCard(modifier) {
         Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 5.dp, bottom = 12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Row(
@@ -268,7 +278,7 @@ private fun DoneRow(download: DownloadEntity, first: Boolean, last: Boolean, act
             download,
             Modifier.clickable(onClickLabel = stringResource(R.string.open)) { actions.open(download) }
                 .padding(horizontal = 12.dp, vertical = 14.dp),
-            playable = true,
+            playable = download.format != MediaFormat.JPG,
         ) { FileMenu(download, actions) }
         if (!last) {
             HorizontalDivider(Modifier.padding(start = 117.dp, end = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)

@@ -31,11 +31,12 @@ import org.robolectric.shadows.ShadowNetworkCapabilities
 class HomeViewModelTest {
     private val container = AppContainer(ApplicationProvider.getApplicationContext())
     private val engine = object : MediaEngine {
-        override suspend fun fetchInfo(url: String) = MediaInfo("Berg", "Mila", 60, null, false, listOf(2160, 1080, 720))
+        override suspend fun fetchInfo(url: String, item: Int?) = MediaInfo("Berg", "Mila", 60, null, false, listOf(2160, 1080, 720))
         override suspend fun download(
             url: String,
             options: DownloadOptions,
             directory: File,
+            item: Int?,
             onProgress: (DownloadProgress) -> Unit,
         ) = error("niet gebruikt")
     }

@@ -7,6 +7,7 @@ ook de releasepagina van yt-dlp na, met een goede, een kapotte en een vervalste 
 """
 import hashlib
 import pathlib
+import re
 import subprocess
 import sys
 import time
@@ -60,7 +61,16 @@ class Handler(BaseHTTPRequestHandler):
             self.send_error(404)
 
     def send(self, data, body, content_type="application/octet-stream"):
-        self.send_response(200)
+        wanted = re.match(r"bytes=(\d+)-(\d*)$", self.headers.get("Range", ""))
+        if wanted:
+            total = len(data)
+            start = int(wanted[1])
+            data = data[start:int(wanted[2]) + 1 if wanted[2] else total]
+            self.send_response(206)
+            self.send_header("Content-Range", f"bytes {start}-{start + len(data) - 1}/{total}")
+        else:
+            self.send_response(200)
+        self.send_header("Accept-Ranges", "bytes")
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(data)))
         self.end_headers()

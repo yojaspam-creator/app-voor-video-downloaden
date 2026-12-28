@@ -1,0 +1,146 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 3,
+    "identityHash": "3cd9a6bfd8fef46822cafb385212bde4",
+    "entities": [
+      {
+        "tableName": "downloads",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `url` TEXT NOT NULL, `platform` TEXT NOT NULL, `title` TEXT NOT NULL, `uploader` TEXT, `durationSeconds` INTEGER, `thumbnailUrl` TEXT, `format` TEXT NOT NULL, `videoQuality` TEXT NOT NULL, `audioBitrate` TEXT NOT NULL, `status` TEXT NOT NULL, `error` TEXT, `fileUri` TEXT, `fileSize` INTEGER, `createdAt` INTEGER NOT NULL, `trimStart` INTEGER, `trimEnd` INTEGER, `infoPending` INTEGER NOT NULL DEFAULT 0, `itemIndex` INTEGER, `tagTitle` TEXT, `tagArtist` TEXT, `tagCover` TEXT)",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "url",
+            "columnName": "url",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "platform",
+            "columnName": "platform",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "title",
+            "columnName": "title",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "uploader",
+            "columnName": "uploader",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "durationSeconds",
+            "columnName": "durationSeconds",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "thumbnailUrl",
+            "columnName": "thumbnailUrl",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "format",
+            "columnName": "format",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "videoQuality",
+            "columnName": "videoQuality",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "audioBitrate",
+            "columnName": "audioBitrate",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "status",
+            "columnName": "status",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "error",
+            "columnName": "error",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "fileUri",
+            "columnName": "fileUri",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "fileSize",
+            "columnName": "fileSize",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "createdAt",
+            "columnName": "createdAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "trimStart",
+            "columnName": "trimStart",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "trimEnd",
+            "columnName": "trimEnd",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "infoPending",
+            "columnName": "infoPending",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "itemIndex",
+            "columnName": "itemIndex",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "tagTitle",
+            "columnName": "tagTitle",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "tagArtist",
+            "columnName": "tagArtist",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "tagCover",
+            "columnName": "tagCover",
+            "affinity": "TEXT"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        }
+      }
+    ],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '3cd9a6bfd8fef46822cafb385212bde4')"
+    ]
+  }
+}

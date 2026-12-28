@@ -94,7 +94,7 @@ fun FormatChoice(selected: MediaFormat, onSelect: (MediaFormat) -> Unit, modifie
     val widest = remember(density) {
         with(density) { measurer.measure("Video", FidyoType.cardTitle).size.width.toDp() }
     }
-    ChoiceGrid(stringResource(R.string.format), MediaFormat.entries, widest + 88.dp, modifier) { format, cell ->
+    ChoiceGrid(stringResource(R.string.format), MediaFormat.choices, widest + 88.dp, modifier) { format, cell ->
         FormatCard(format, format == selected, { onSelect(format) }, cell)
     }
 }

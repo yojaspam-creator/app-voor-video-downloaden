@@ -16,6 +16,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalView
@@ -38,6 +39,7 @@ import nl.fidyo.app.ui.settings.SettingsRoute
 import nl.fidyo.app.ui.settings.SettingsViewModel
 import nl.fidyo.app.ui.theme.FidyoTheme
 import nl.fidyo.app.ui.theme.isDark
+import nl.fidyo.app.ui.update.UpdateBanner
 
 class MainActivity : ComponentActivity() {
     private val container by lazy { (application as FidyoApp).container }
@@ -79,6 +81,7 @@ class MainActivity : ComponentActivity() {
                 home.open(intent.getStringExtra(Intent.EXTRA_TEXT).orEmpty())
             }
             ACTION_SHOW_DOWNLOADS -> tab = Tab.DOWNLOADS
+            ACTION_SHOW_SETTINGS -> tab = Tab.SETTINGS
         }
     }
 
@@ -107,10 +110,22 @@ class MainActivity : ComponentActivity() {
                 scope.launch { snackbar.showSnackbar(resources.getString(text)) }
             }
             BackHandler(enabled = tab != Tab.HOME) { tab = Tab.HOME }
-            FidyoScaffold(tab, onTab = ::open, snackbar = snackbar) { padding ->
+            val update by container.appUpdater.update.collectAsStateWithLifecycle()
+            var dismissed by rememberSaveable { mutableStateOf<String?>(null) }
+            FidyoScaffold(
+                tab,
+                onTab = ::open,
+                snackbar = snackbar,
+                banner = {
+                    // Bij Instellingen staat dezelfde update al op de pagina.
+                    update?.takeIf { it.busy || it.release.version != dismissed }?.takeIf { tab != Tab.SETTINGS }?.let {
+                        UpdateBanner(it, container.appUpdater::start, onDismiss = { dismissed = it.release.version })
+                    }
+                },
+            ) { padding ->
                 Crossfade(tab, animationSpec = tween(180), label = "scherm") { shown ->
                     when (shown) {
-                        Tab.HOME -> HomeRoute(home, downloads, padding, ::message)
+                        Tab.HOME -> HomeRoute(home, downloads, padding, ::message, onShowDownloads = { tab = Tab.DOWNLOADS })
                         Tab.DOWNLOADS -> DownloadsRoute(downloads, padding, ::message, onNew = { open(Tab.HOME) })
                         Tab.SETTINGS -> SettingsRoute(settings, padding, ::message)
                     }
@@ -120,6 +135,7 @@ class MainActivity : ComponentActivity() {
     }
 
     companion object {
+        const val ACTION_SHOW_SETTINGS = "nl.fidyo.app.SHOW_SETTINGS"
         const val ACTION_SHOW_DOWNLOADS = "nl.fidyo.app.SHOW_DOWNLOADS"
         private const val KEY_TAB = "tab"
 

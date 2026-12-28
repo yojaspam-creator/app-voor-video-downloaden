@@ -11,8 +11,11 @@ import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
 import nl.fidyo.app.core.AudioBitrate
+import nl.fidyo.app.core.AudioTags
 import nl.fidyo.app.core.DownloadOptions
 import nl.fidyo.app.core.FidyoError
 import nl.fidyo.app.core.MediaFormat
@@ -39,15 +42,23 @@ data class DownloadEntity(
     val fileUri: String? = null,
     val fileSize: Long? = null,
     val createdAt: Long,
+    /** In milliseconden. */
     val trimStart: Int? = null,
     val trimEnd: Int? = null,
     /** De titel is nog voorlopig: bij direct downloaden zijn de videogegevens nog niet opgehaald. */
     @ColumnInfo(defaultValue = "0") val infoPending: Boolean = false,
+    /** Plek in een bericht met meerdere video's of foto's. */
+    val itemIndex: Int? = null,
+    val tagTitle: String? = null,
+    val tagArtist: String? = null,
+    /** Zie [AudioTags.cover]. */
+    val tagCover: String? = null,
 ) {
     val options: DownloadOptions
         get() = DownloadOptions(
             format, videoQuality, audioBitrate,
             trim = if (trimStart != null && trimEnd != null) Trim(trimStart, trimEnd) else null,
+            tags = tagTitle?.let { AudioTags(it, tagArtist.orEmpty(), tagCover) },
         )
     val isActive: Boolean get() = status == DownloadStatus.QUEUED || status == DownloadStatus.RUNNING
 }
@@ -65,6 +76,10 @@ interface DownloadDao {
 
     @Query("SELECT * FROM downloads WHERE status = 'QUEUED' ORDER BY createdAt, id LIMIT 1")
     suspend fun nextQueued(): DownloadEntity?
+
+    /** Ook van voltooide downloads: die kun je opnieuw proberen of bekijken. */
+    @Query("SELECT tagCover FROM downloads WHERE tagCover IS NOT NULL")
+    suspend fun covers(): List<String>
 
     @Query("SELECT COUNT(*) FROM downloads WHERE status = 'QUEUED'")
     suspend fun queuedCount(): Int
@@ -101,7 +116,7 @@ interface DownloadDao {
 
 @Database(
     entities = [DownloadEntity::class],
-    version = 2,
+    version = 3,
     autoMigrations = [AutoMigration(from = 1, to = 2)],
 )
 abstract class FidyoDatabase : RoomDatabase() {
@@ -109,6 +124,17 @@ abstract class FidyoDatabase : RoomDatabase() {
 
     companion object {
         fun create(context: Context) =
-            Room.databaseBuilder(context, FidyoDatabase::class.java, "fidyo.db").build()
+            Room.databaseBuilder(context, FidyoDatabase::class.java, "fidyo.db").addMigrations(from2to3).build()
+
+        /** Tot en met 0.6 stonden de knipmomenten in hele seconden. */
+        val from2to3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("UPDATE downloads SET trimStart = trimStart * 1000, trimEnd = trimEnd * 1000")
+                db.execSQL("ALTER TABLE downloads ADD COLUMN itemIndex INTEGER")
+                for (column in listOf("tagTitle", "tagArtist", "tagCover")) {
+                    db.execSQL("ALTER TABLE downloads ADD COLUMN $column TEXT")
+                }
+            }
+        }
     }
 }

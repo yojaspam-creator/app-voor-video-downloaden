@@ -41,6 +41,8 @@ class ShareActivity : ComponentActivity() {
         enableEdgeToEdge()
         format = savedInstanceState?.getString(KEY_FORMAT)?.let(MediaFormat::valueOf)
         val link = LinkParser.parse(shared)
+        // Uit een lijst of bericht met meerdere video's moet je eerst kiezen.
+        if (link is LinkResult.Valid && link.several) return openApp()
         setContent {
             val settings by container.settings.settings.collectAsStateWithLifecycle(Settings())
             FidyoTheme(settings.theme.isDark(), settings.dynamicColor) {

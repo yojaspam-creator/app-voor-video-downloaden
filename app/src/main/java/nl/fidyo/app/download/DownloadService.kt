@@ -62,7 +62,7 @@ class DownloadService : Service() {
     @OptIn(FlowPreview::class)
     private suspend fun showProgress() {
         container.queue.active.sample(NOTIFICATION_INTERVAL_MS).collect { active ->
-            if (active != null) container.notifications.updateProgress(active)
+            if (active.isNotEmpty()) container.notifications.updateProgress(active)
         }
     }
 

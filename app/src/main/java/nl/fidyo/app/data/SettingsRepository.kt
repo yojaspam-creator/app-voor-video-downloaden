@@ -63,6 +63,9 @@ class SettingsRepository(context: Context) {
     suspend fun lastUpdateCheck(): Long = store.data.first()[LAST_UPDATE_CHECK] ?: 0
     suspend fun setLastUpdateCheck(time: Long) { store.edit { it[LAST_UPDATE_CHECK] = time } }
 
+    suspend fun notifiedVersion(): String? = store.data.first()[NOTIFIED_VERSION]
+    suspend fun setNotifiedVersion(version: String) { store.edit { it[NOTIFIED_VERSION] = version } }
+
     private inline fun <reified T : Enum<T>> Preferences.enum(key: Preferences.Key<String>, default: T): T =
         enumValues<T>().firstOrNull { it.name == this[key] } ?: default
 
@@ -77,6 +80,7 @@ class SettingsRepository(context: Context) {
         val THEME = stringPreferencesKey("thema")
         val DYNAMIC_COLOR = booleanPreferencesKey("dynamische_kleuren")
         val YTDLP_VERSION = stringPreferencesKey("ytdlp_versie")
+        val NOTIFIED_VERSION = stringPreferencesKey("gemelde_versie")
         val LAST_UPDATE_CHECK = longPreferencesKey("laatste_updatecontrole")
     }
 }

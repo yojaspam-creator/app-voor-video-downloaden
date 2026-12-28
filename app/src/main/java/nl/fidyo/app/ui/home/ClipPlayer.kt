@@ -27,7 +27,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.AudioAttributes
@@ -48,12 +47,12 @@ import nl.fidyo.app.R
 import nl.fidyo.app.core.PreviewStreams
 import nl.fidyo.app.core.Stream
 import nl.fidyo.app.core.Trim
-import nl.fidyo.app.ui.formatDuration
+import nl.fidyo.app.ui.formatTime
 import nl.fidyo.app.ui.theme.DurationBackground
 import nl.fidyo.app.ui.theme.DurationText
 import nl.fidyo.app.ui.theme.FidyoType
 
-/** Speelt alleen het gekozen stuk, rechtstreeks van de site. Gebruik hem op de hoofdthread en sluit af met [release]. */
+/** Speelt de video of alleen het gekozen stuk, rechtstreeks van de site. Gebruik hem op de hoofdthread en sluit af met [release]. */
 @OptIn(UnstableApi::class)
 class ClipPlayer(private val context: Context, streams: PreviewStreams) {
     var playing by mutableStateOf(false)
@@ -64,9 +63,10 @@ class ClipPlayer(private val context: Context, streams: PreviewStreams) {
         private set
     var ratio by mutableStateOf(16f / 9f)
         private set
-    var positionMs by mutableStateOf(0L)
+    var positionMs by mutableStateOf(0)
         private set
 
+    /** Null als de hele video speelt. */
     private var clip: Trim? = null
     private val player = ExoPlayer.Builder(context).build().apply {
         setAudioAttributes(
@@ -76,7 +76,7 @@ class ClipPlayer(private val context: Context, streams: PreviewStreams) {
         addListener(object : Player.Listener {
             override fun onPlaybackStateChanged(state: Int) {
                 loading = state == Player.STATE_BUFFERING
-                if (state == Player.STATE_ENDED) stop()
+                if (state == Player.STATE_ENDED) finishClip()
             }
 
             override fun onPlayWhenReadyChanged(ready: Boolean, reason: Int) {
@@ -107,37 +107,45 @@ class ClipPlayer(private val context: Context, streams: PreviewStreams) {
 
     fun show(view: TextureView) = player.setVideoTextureView(view)
 
-    /** Toont het beeld bij de grens die net is verschoven. */
-    fun select(chosen: Trim) {
-        val previous = clip
-        if (chosen == previous) return
-        clip = chosen
-        player.pause()
-        val movedEnd = previous != null && previous.start == chosen.start
-        seek(if (movedEnd) chosen.end * 1000L - 100 else chosen.start * 1000L)
+    /** Toont dit moment en wacht. */
+    fun seek(milliseconds: Int) {
+        pause()
+        clip = null
+        move(milliseconds)
     }
 
+    fun pause() = player.pause()
+
+    /** Speelt verder vanaf het moment in beeld, om het goede stuk te vinden. */
     fun toggle() {
-        if (player.playWhenReady) return player.pause()
-        val chosen = clip ?: return
-        seek(chosen.start * 1000L)
+        if (player.playWhenReady) return pause()
+        clip = null
+        if (player.playbackState == Player.STATE_ENDED) move(0)
+        player.play()
+    }
+
+    /** Speelt alleen [chosen] en staat daarna weer aan het begin ervan. */
+    fun play(chosen: Trim) {
+        clip = chosen
+        move(chosen.startMs)
         player.play()
     }
 
     /** Roep dit geregeld aan tijdens het spelen; stopt aan het einde van het stuk. */
     fun update() {
-        positionMs = player.currentPosition
-        if (positionMs >= (clip ?: return).end * 1000L) stop()
+        positionMs = player.currentPosition.toInt()
+        if (positionMs >= (clip ?: return).endMs) finishClip()
     }
 
-    private fun stop() {
-        player.pause()
-        clip?.let { seek(it.start * 1000L) }
+    private fun finishClip() {
+        val chosen = clip
+        pause()
+        if (chosen != null) seek(chosen.startMs)
     }
 
-    private fun seek(milliseconds: Long) {
+    private fun move(milliseconds: Int) {
         positionMs = milliseconds
-        player.seekTo(milliseconds)
+        player.seekTo(milliseconds.toLong())
     }
 
     fun release() = player.release()
@@ -152,22 +160,12 @@ internal fun ClipPreview(player: ClipPlayer, modifier: Modifier = Modifier) {
         }
     }
     Box(
-        modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(DurationBackground).heightIn(min = 120.dp),
+        modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(DurationBackground).heightIn(min = 110.dp),
         contentAlignment = Alignment.Center,
     ) {
-        if (player.failed) {
-            Text(
-                stringResource(R.string.preview_failed),
-                style = FidyoType.hint,
-                color = DurationText,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.padding(16.dp),
-            )
-            return@Box
-        }
         AndroidView(
             { TextureView(it).also(player::show) },
-            Modifier.heightIn(max = 220.dp).aspectRatio(player.ratio, matchHeightConstraintsFirst = player.ratio < 1f),
+            Modifier.heightIn(max = 180.dp).aspectRatio(player.ratio, matchHeightConstraintsFirst = player.ratio < 1f),
         )
         if (player.loading) {
             CircularProgressIndicator(color = DurationText)
@@ -180,7 +178,7 @@ internal fun ClipPreview(player: ClipPlayer, modifier: Modifier = Modifier) {
             }
         }
         Text(
-            formatDuration(player.positionMs / 1000),
+            formatTime(player.positionMs),
             style = FidyoType.label,
             color = DurationText,
             modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp)

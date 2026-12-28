@@ -27,6 +27,13 @@ enum class FidyoError {
     val suggestsUpdate: Boolean
         get() = this == OUTDATED || this == BOT_CHECK || this == UNKNOWN
 
+    /** Het ligt aan de video of het account: op een andere manier ophalen helpt niet. */
+    val isDefinitive: Boolean
+        get() = this in setOf(
+            PRIVATE_VIDEO, VIDEO_UNAVAILABLE, LOGIN_REQUIRED, BOT_CHECK, GEO_BLOCKED,
+            LIVE_STREAM, DRM_PROTECTED, RATE_LIMITED, NO_SPACE,
+        )
+
     /** De link zelf klopt niet; opnieuw proberen heeft dan geen zin. */
     val isLinkError: Boolean
         get() = this == INVALID_LINK || this == UNSUPPORTED_SITE || this == NOT_A_SINGLE_VIDEO

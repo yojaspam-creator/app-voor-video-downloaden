@@ -95,7 +95,7 @@ fun ShareSheet(
                         )
                         return@Column
                     }
-                    MediaFormat.entries.forEach { format ->
+                    MediaFormat.choices.forEach { format ->
                         val name = stringResource(if (format == MediaFormat.MP4) R.string.video else R.string.audio)
                         FidyoButton(
                             "$name · ${resources.qualityText(defaults.copy(format = format))}",

@@ -36,7 +36,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import nl.fidyo.app.BuildConfig
 import nl.fidyo.app.R
 import nl.fidyo.app.core.AudioBitrate
 import nl.fidyo.app.core.DownloadOptions
@@ -57,6 +56,8 @@ import nl.fidyo.app.ui.iconRes
 import nl.fidyo.app.ui.labelRes
 import nl.fidyo.app.ui.qualityText
 import nl.fidyo.app.ui.theme.FidyoType
+import nl.fidyo.app.ui.update.UpdateCard
+import nl.fidyo.app.update.AppUpdate
 
 data class SettingsActions(
     val defaults: (DownloadOptions) -> Unit = {},
@@ -64,6 +65,8 @@ data class SettingsActions(
     val theme: (ThemeMode) -> Unit = {},
     val dynamicColor: (Boolean) -> Unit = {},
     val update: () -> Unit = {},
+    val checkApp: () -> Unit = {},
+    val updateApp: () -> Unit = {},
 )
 
 @Composable
@@ -71,6 +74,8 @@ fun SettingsRoute(viewModel: SettingsViewModel, padding: PaddingValues, onMessag
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val updating by viewModel.updating.collectAsStateWithLifecycle()
     val updateFailed by viewModel.updateFailed.collectAsStateWithLifecycle()
+    val appUpdate by viewModel.appUpdate.collectAsStateWithLifecycle()
+    val checking by viewModel.checking.collectAsStateWithLifecycle()
     SettingsScreen(
         settings = settings,
         updating = updating,
@@ -82,7 +87,11 @@ fun SettingsRoute(viewModel: SettingsViewModel, padding: PaddingValues, onMessag
             theme = { viewModel.setTheme(it) },
             dynamicColor = { viewModel.setDynamicColor(it) },
             update = { viewModel.update(onMessage) },
+            checkApp = { viewModel.checkAppUpdate(onMessage) },
+            updateApp = { viewModel.startAppUpdate() },
         ),
+        appUpdate = appUpdate,
+        checking = checking,
     )
 }
 
@@ -93,6 +102,8 @@ fun SettingsScreen(
     updateFailed: Boolean,
     padding: PaddingValues,
     actions: SettingsActions,
+    appUpdate: AppUpdate? = null,
+    checking: Boolean = false,
 ) {
     Column(
         Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()),
@@ -103,6 +114,8 @@ fun SettingsScreen(
             Modifier.widthIn(max = MaxContentWidth).padding(horizontal = PagePadding),
             verticalArrangement = Arrangement.spacedBy(28.dp),
         ) {
+            // Een nieuwe versie hoort niet onderaan verstopt te zitten.
+            if (appUpdate != null) UpdateCard(appUpdate, checking, actions.checkApp, actions.updateApp)
             Defaults(settings.defaults, actions.defaults)
             Section(R.drawable.ic_network, R.string.settings_network) {
                 SwitchCard(
@@ -114,7 +127,7 @@ fun SettingsScreen(
             }
             Appearance(settings, actions)
             Downloader(settings.ytDlpVersion, updating, updateFailed, actions.update)
-            About()
+            About { if (appUpdate == null) UpdateCard(null, checking, actions.checkApp, actions.updateApp) }
         }
     }
 }
@@ -133,7 +146,7 @@ private fun Defaults(defaults: DownloadOptions, onChange: (DownloadOptions) -> U
     Section(R.drawable.ic_settings, R.string.settings_defaults) {
         ChoiceGroup(
             stringResource(R.string.format),
-            MediaFormat.entries,
+            MediaFormat.choices,
             defaults.format,
             optionText = { stringResource(it.labelRes) },
             optionIcon = { it.iconRes },
@@ -218,16 +231,16 @@ private fun Downloader(version: String?, updating: Boolean, failed: Boolean, onU
 }
 
 @Composable
-private fun About() {
+private fun About(update: @Composable () -> Unit) {
     val quiet = MaterialTheme.colorScheme.onSurfaceVariant
     Section(R.drawable.ic_info, R.string.settings_about) {
         Text(stringResource(R.string.about_intro), style = FidyoType.detail, color = quiet)
+        update()
         Column(
             Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Text(stringResource(R.string.about_version, BuildConfig.VERSION_NAME), style = FidyoType.label, color = quiet)
             Text(
                 stringResource(R.string.about_licences),
                 style = FidyoType.label.copy(fontWeight = FontWeight.W500),

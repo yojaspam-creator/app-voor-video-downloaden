@@ -2,6 +2,7 @@ package nl.fidyo.app.ui.home
 
 import android.content.ClipboardManager
 import android.content.Context
+import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -63,6 +64,7 @@ import androidx.compose.ui.unit.offset
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import nl.fidyo.app.R
 import nl.fidyo.app.core.AudioBitrate
+import nl.fidyo.app.core.AudioTags
 import nl.fidyo.app.core.DownloadOptions
 import nl.fidyo.app.core.FidyoError
 import nl.fidyo.app.core.LinkParser
@@ -107,6 +109,10 @@ data class HomeActions(
     val update: () -> Unit = {},
     val changeOptions: (DownloadOptions) -> Unit = {},
     val download: () -> Unit = {},
+    val openPlaylist: () -> Unit = {},
+    val toggleItem: (Int) -> Unit = {},
+    val selectAll: (Boolean) -> Unit = {},
+    val copyCover: suspend (Uri) -> String? = { null },
 )
 
 @Composable
@@ -115,6 +121,7 @@ fun HomeRoute(
     downloads: DownloadsViewModel,
     padding: PaddingValues,
     onMessage: (Int) -> Unit,
+    onShowDownloads: () -> Unit,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val updating by viewModel.updating.collectAsStateWithLifecycle()
@@ -123,7 +130,7 @@ fun HomeRoute(
 
     val permissions = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         // Zonder meldingen werkt downloaden ook; ontbrekende opslagtoestemming meldt de app zelf.
-        viewModel.download()
+        if (viewModel.download()) onShowDownloads()
     }
     BackHandler(enabled = state.preview is Preview.Started, onBack = viewModel::startNew)
 
@@ -139,8 +146,12 @@ fun HomeRoute(
             changeOptions = viewModel::setOptions,
             download = {
                 val missing = context.missingPermissions()
-                if (missing.isEmpty()) viewModel.download() else permissions.launch(missing)
+                if (missing.isNotEmpty()) permissions.launch(missing) else if (viewModel.download()) onShowDownloads()
             },
+            openPlaylist = viewModel::openPlaylist,
+            toggleItem = { viewModel.toggleItem(it) },
+            selectAll = { viewModel.selectAll(it) },
+            copyCover = viewModel::copyCover,
         ),
         active = active,
         downloadActions = downloads.actions(context, onMessage, onNew = viewModel::startNew),
@@ -153,7 +164,7 @@ fun HomeScreen(
     updating: Boolean,
     padding: PaddingValues,
     actions: HomeActions,
-    active: ActiveDownload? = null,
+    active: List<ActiveDownload> = emptyList(),
     downloadActions: DownloadActions = DownloadActions(),
 ) {
     val preview = state.preview
@@ -176,6 +187,25 @@ fun HomeScreen(
         val showIllustration = !largeText && maxHeight >= 540.dp
 
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            if (preview is Preview.Several) {
+                CollectionView(preview.collection, state.selected, state.options, actions) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(13.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Mark()
+                        LinkField(
+                            text = state.text,
+                            onTextChange = actions.changeText,
+                            onSubmit = ::load,
+                            readOnly = false,
+                            isError = false,
+                            errorText = null,
+                            style = LinkFieldStyle.COMPACT,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+                CollectionBar(state.selected.size, actions.download)
+                return@BoxWithConstraints
+            }
             Column(
                 Modifier
                     .weight(1f, fill = false)
@@ -241,7 +271,7 @@ fun HomeScreen(
                         preview,
                         state.options,
                         largeText,
-                        actions.changeOptions,
+                        actions,
                         Modifier.padding(top = 16.dp).appear(220),
                     )
                 }
@@ -397,9 +427,10 @@ private fun ReadyPreview(
     preview: Preview.Ready,
     options: DownloadOptions,
     largeText: Boolean,
-    onOptionsChange: (DownloadOptions) -> Unit,
+    actions: HomeActions,
     modifier: Modifier = Modifier,
 ) {
+    val onOptionsChange = actions.changeOptions
     Column(modifier.fillMaxWidth()) {
         VideoSummary(preview.info, options.format, sideBySide = preview.info.isPortrait && !largeText) {
             // Zonder bekende duur, of bij een video van een seconde, valt er niets te knippen.
@@ -412,23 +443,64 @@ private fun ReadyPreview(
         Crossfade(options.format, Modifier.padding(top = 14.dp), tween(180), label = "kwaliteit") { format ->
             Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
                 QualityChoice(format, preview.info, options, onOptionsChange)
-                Text(
-                    stringResource(
-                        when {
-                            format == MediaFormat.MP3 -> R.string.quality_hint_audio
-                            // Boven 1080p levert YouTube geen H.264; niet elk toestel speelt dat af.
-                            options.videoQuality == VideoQuality.BEST && (preview.info.heights.firstOrNull() ?: 0) > 1080 ->
-                                R.string.quality_hint_above_1080
-                            options.videoQuality == VideoQuality.BEST -> R.string.quality_hint_best
-                            preview.platform == Platform.TIKTOK -> R.string.quality_hint_h264_tiktok
-                            else -> R.string.quality_hint_h264
-                        },
-                    ),
-                    style = FidyoType.hint,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                if (format == MediaFormat.MP3) {
+                    TagButton(preview.info, options.tags, actions.copyCover) { onOptionsChange(options.copy(tags = it)) }
+                } else {
+                    Text(
+                        stringResource(
+                            when {
+                                // Boven 1080p levert YouTube geen H.264; niet elk toestel speelt dat af.
+                                options.videoQuality == VideoQuality.BEST && (preview.info.heights.firstOrNull() ?: 0) > 1080 ->
+                                    R.string.quality_hint_above_1080
+                                options.videoQuality == VideoQuality.BEST -> R.string.quality_hint_best
+                                preview.platform == Platform.TIKTOK -> R.string.quality_hint_h264_tiktok
+                                else -> R.string.quality_hint_h264
+                            },
+                        ),
+                        style = FidyoType.hint,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
         }
+        if (remember(preview.url) { LinkParser.playlistOf(preview.url) } != null) {
+            FidyoButton(
+                stringResource(R.string.collection_open),
+                actions.openPlaylist,
+                Modifier.fillMaxWidth().padding(top = 10.dp),
+                kind = ButtonKind.TEXT,
+                icon = R.drawable.ic_list,
+                minHeight = 48.dp,
+                style = FidyoType.cardTitle,
+            )
+        }
+    }
+}
+
+@Composable
+private fun TagButton(info: MediaInfo, tags: AudioTags?, copyCover: suspend (Uri) -> String?, onChange: (AudioTags?) -> Unit) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    FidyoButton(
+        tags?.run { listOf(artist, title).filter { it.isNotEmpty() }.joinToString(" – ") } ?: stringResource(R.string.tags),
+        { open = true },
+        Modifier.fillMaxWidth(),
+        kind = ButtonKind.TONAL,
+        icon = if (tags == null) R.drawable.ic_edit else R.drawable.ic_check,
+        minHeight = 48.dp,
+        radius = 16.dp,
+        style = FidyoType.smallButton,
+    )
+    if (open) {
+        TagDialog(
+            info,
+            tags,
+            copyCover,
+            onChange = {
+                open = false
+                onChange(it)
+            },
+            onDismiss = { open = false },
+        )
     }
 }
 
@@ -447,7 +519,7 @@ private fun TrimButton(duration: Int, trim: Trim?, info: MediaInfo, onChange: (T
     )
     if (open) {
         TrimDialog(
-            duration,
+            duration * 1000,
             trim,
             onChange = {
                 open = false
@@ -498,6 +570,7 @@ private fun QualityChoice(
             optionText = { stringResource(R.string.bitrate_kbps, it.kbps) },
             onSelect = { onOptionsChange(options.copy(audioBitrate = it)) },
         )
+        MediaFormat.JPG -> Unit
     }
 }
 

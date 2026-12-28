@@ -1,5 +1,7 @@
 package nl.fidyo.app.core
 
+import java.util.Locale
+
 /** Vertaalt keuzes in de app naar argumenten voor yt-dlp. */
 object YtDlpArguments {
     const val PROGRESS_PREFIX = "FIDYO-DL"
@@ -7,15 +9,40 @@ object YtDlpArguments {
 
     private val common = listOf(
         "--no-playlist",
-        "--playlist-items", "1",
         "--socket-timeout", "20",
         "--color", "never",
     )
 
-    fun info(): List<String> = common + listOf("--dump-json", "--skip-download")
+    /** [item] is de plek in een bericht met meerdere video's. */
+    fun info(item: Int? = null): List<String> = common + item(item) + listOf("--dump-json", "--skip-download")
 
-    fun download(options: DownloadOptions, outputDir: String): List<String> =
-        common + listOf(
+    private fun item(item: Int?) = listOf("--playlist-items", (item ?: 1).toString())
+
+    /** Alles in een afspeellijst of bericht, zonder elke video apart op te vragen. Foto's hebben geen formaten. */
+    fun collection(): List<String> = listOf(
+        "--socket-timeout", "20",
+        "--color", "never",
+        "--yes-playlist",
+        "--flat-playlist",
+        "--dump-single-json",
+        "--skip-download",
+        "--ignore-no-formats-error",
+        "--playlist-items", "1:$MAX_ITEMS",
+    )
+
+    const val MAX_ITEMS = 200
+
+    /** Een foto staat bij yt-dlp als miniatuur van een bericht zonder video. */
+    fun photo(item: Int?, outputDir: String): List<String> = common + item(item) + listOf(
+        "--ignore-no-formats-error",
+        "--skip-download",
+        "--write-thumbnail",
+        "--convert-thumbnails", "jpg",
+        "-o", "$outputDir/media.%(ext)s",
+    )
+
+    fun download(options: DownloadOptions, outputDir: String, item: Int? = null): List<String> =
+        common + item(item) + listOf(
             "--newline",
             "--no-mtime",
             "--retries", "10",
@@ -32,7 +59,28 @@ object YtDlpArguments {
         ) + when (options.format) {
             MediaFormat.MP4 -> video(options.videoQuality)
             MediaFormat.MP3 -> audio(options.audioBitrate)
+            MediaFormat.JPG -> error("Foto's gaan via photo()")
         }
+
+    /**
+     * Haalt alleen het gekozen stuk op. Beeld kan zonder opnieuw te coderen alleen bij een sleutelbeeld
+     * beginnen; bij een later begin wordt het daarom opnieuw gecodeerd.
+     */
+    fun downloadPart(options: DownloadOptions, trim: Trim, outputDir: String, item: Int? = null): List<String> {
+        val encode = options.format == MediaFormat.MP4 && trim.startMs > 0
+        val output = buildList {
+            add("-progress pipe:1 -nostats")
+            if (options.format == MediaFormat.MP3) add("-vn")
+            if (encode) add("-c:v libx264 -preset veryfast -crf 18 -pix_fmt yuv420p")
+            add("-c:a copy -copypriorss:a 0")
+        }
+        return download(options, outputDir, item) +
+            listOf("--download-sections", "*${seconds(trim.startMs)}-${seconds(trim.endMs)}") +
+            (if (encode) listOf("--force-keyframes-at-cuts") else emptyList()) +
+            listOf("--downloader-args", "ffmpeg_o:${output.joinToString(" ")}")
+    }
+
+    fun seconds(milliseconds: Int): String = "${milliseconds / 1000}.${"%03d".format(Locale.ROOT, milliseconds % 1000)}"
 
     private fun video(quality: VideoQuality) = listOf(
         "-f", "bv*+ba/b",

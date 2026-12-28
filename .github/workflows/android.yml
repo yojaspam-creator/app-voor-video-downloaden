@@ -13,11 +13,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
-      # Optioneel: met deze secrets wordt met je eigen sleutel ondertekend in plaats van de testsleutel.
-      KEYSTORE_BASE64: ${{ secrets.FIDYO_KEYSTORE_BASE64 }}
-      FIDYO_KEYSTORE_PASSWORD: ${{ secrets.FIDYO_KEYSTORE_PASSWORD }}
-      FIDYO_KEY_ALIAS: ${{ secrets.FIDYO_KEY_ALIAS }}
-      FIDYO_KEY_PASSWORD: ${{ secrets.FIDYO_KEY_PASSWORD }}
+      # Je eigen sleutel als "wachtwoord:sleutel in base64". Zonder dit secret wordt de testsleutel
+      # gebruikt en komt er geen uitgave.
+      FIDYO_SLEUTEL: ${{ secrets.FIDYO_SLEUTEL }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -26,9 +24,11 @@ jobs:
           java-version: 21
       - uses: gradle/actions/setup-gradle@v4
       - name: Eigen sleutel klaarzetten
-        if: env.KEYSTORE_BASE64 != ''
+        if: env.FIDYO_SLEUTEL != ''
         run: |
-          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/fidyo.jks"
+          printf '%s' "${FIDYO_SLEUTEL#*:}" | tr -d '[:space:]' | base64 -d > "$RUNNER_TEMP/fidyo.jks"
+          echo "::add-mask::${FIDYO_SLEUTEL%%:*}"
+          echo "FIDYO_KEYSTORE_PASSWORD=${FIDYO_SLEUTEL%%:*}" >> "$GITHUB_ENV"
           echo "FIDYO_KEYSTORE_FILE=$RUNNER_TEMP/fidyo.jks" >> "$GITHUB_ENV"
       - name: Testen en APK's bouwen
         run: ./gradlew --no-configuration-cache testDebugUnitTest assembleRelease
@@ -49,3 +49,42 @@ jobs:
           path: |
             app/build/reports/tests
             app/build/schermen
+      - name: Uitgave klaarzetten
+        id: uitgave
+        if: env.FIDYO_SLEUTEL != '' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        run: |
+          versie=$(sed -n 's/.*versionName = "\(.*\)"/\1/p' app/build.gradle.kts)
+          python3 tools/uitgave.py "$versie" "https://github.com/$GITHUB_REPOSITORY/releases/download/v$versie" uitgave
+          echo "versie=$versie" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        if: steps.uitgave.outputs.versie != ''
+        with:
+          name: uitgave
+          path: uitgave
+    outputs:
+      versie: ${{ steps.uitgave.outputs.versie }}
+
+  # Alleen deze stap mag in het project schrijven. Een bestaande versie wordt nooit vervangen.
+  uitgeven:
+    needs: build
+    if: needs.build.outputs.versie != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: v${{ needs.build.outputs.versie }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: uitgave
+          path: uitgave
+      - name: Nieuwe versie uitgeven
+        run: |
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            echo "$TAG bestaat al"
+          else
+            gh release create "$TAG" uitgave/*.apk uitgave/update.json \
+              --target "$GITHUB_SHA" --title "FIDYO ${TAG#v}" --notes-file uitgave/tekst.md --latest
+          fi

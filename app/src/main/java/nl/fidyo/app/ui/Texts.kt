@@ -51,11 +51,19 @@ val UpdateResult.messageRes: Int
 
 @get:StringRes
 val MediaFormat.labelRes: Int
-    get() = if (this == MediaFormat.MP4) R.string.format_mp4 else R.string.format_mp3
+    get() = when (this) {
+        MediaFormat.MP4 -> R.string.format_mp4
+        MediaFormat.MP3 -> R.string.format_mp3
+        MediaFormat.JPG -> R.string.photo
+    }
 
 @get:DrawableRes
 val MediaFormat.iconRes: Int
-    get() = if (this == MediaFormat.MP4) R.drawable.ic_video else R.drawable.ic_audio
+    get() = when (this) {
+        MediaFormat.MP4 -> R.drawable.ic_video
+        MediaFormat.MP3 -> R.drawable.ic_audio
+        MediaFormat.JPG -> R.drawable.ic_photo
+    }
 
 fun Resources.progressText(progress: DownloadProgress): String {
     return listOfNotNull(
@@ -72,23 +80,25 @@ val Stage.labelRes: Int
         Stage.PREPARING -> R.string.stage_preparing
         Stage.VIDEO -> R.string.stage_video
         Stage.AUDIO -> R.string.stage_audio
+        Stage.PHOTO -> R.string.stage_photo
         Stage.PROCESSING -> R.string.stage_processing
         Stage.TRIMMING -> R.string.stage_trimming
         Stage.SAVING -> R.string.stage_saving
     }
 
 fun Resources.optionsText(options: DownloadOptions): String = listOfNotNull(
-    options.format.name,
+    if (options.format == MediaFormat.JPG) getString(R.string.photo) else options.format.name,
     qualityText(options),
     options.trim?.let(::trimText),
 ).joinToString(" · ")
 
-fun Resources.qualityText(options: DownloadOptions): String = when (options.format) {
+fun Resources.qualityText(options: DownloadOptions): String? = when (options.format) {
     MediaFormat.MP4 -> qualityText(options.videoQuality)
     MediaFormat.MP3 -> getString(R.string.bitrate_kbps, options.audioBitrate.kbps)
+    MediaFormat.JPG -> null
 }
 
-fun trimText(trim: Trim): String = "${formatDuration(trim.start.toLong())} – ${formatDuration(trim.end.toLong())}"
+fun trimText(trim: Trim): String = "${formatTime(trim.startMs)} – ${formatTime(trim.endMs)}"
 
 fun Resources.qualityText(quality: VideoQuality): String =
     quality.maxHeight?.let { getString(R.string.quality_height, it) } ?: getString(R.string.quality_best)
@@ -102,6 +112,12 @@ fun formatDuration(totalSeconds: Long): String {
     } else {
         String.format(Locale.ROOT, "%d:%02d", minutes, seconds)
     }
+}
+
+/** Tot op een tiende seconde; een hele seconde blijft kort. */
+fun formatTime(milliseconds: Int): String {
+    val tenth = milliseconds / 100 % 10
+    return formatDuration(milliseconds / 1000L) + if (tenth > 0) ",$tenth" else ""
 }
 
 fun formatBytes(bytes: Long): String {

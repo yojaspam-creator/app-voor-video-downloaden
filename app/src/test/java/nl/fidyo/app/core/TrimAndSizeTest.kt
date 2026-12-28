@@ -7,14 +7,30 @@ import org.junit.Test
 class TrimAndSizeTest {
     @Test
     fun `leest tijden zoals je ze typt`() {
-        assertEquals(listOf(75, 75, 75, 3723), listOf("75", "1:15", "1.15", "1:02:03").map(Trim::parseTime))
+        assertEquals(
+            listOf(75_000, 75_000, 75_000, 3_723_000, 75_300, 75_300, 75_300),
+            listOf("75", "1:15", "1.15", "1:02:03", "1:15,3", "75.3", "1.15.3").map(Trim::parseTime),
+        )
+        listOf(0, 100, 75_300, 3_723_000).forEach { assertEquals(it, Trim.parseTime(nl.fidyo.app.ui.formatTime(it))) }
         listOf("", "a", "1:75", "1:2:3:4", "-5", "99999999999").forEach { assertNull(it, Trim.parseTime(it)) }
     }
 
     @Test
     fun `accepteert alleen een stuk binnen de video`() {
-        assertEquals(Trim(30, 60), Trim.of(30, 60, 60))
-        listOf(30 to 30, 40 to 30, 0 to 61, null to 10).forEach { (a, b) -> assertNull(Trim.of(a, b, 60)) }
+        assertEquals(Trim(3000, 6000), Trim.of(3000, 6000, 6000))
+        listOf(3000 to 3400, 4000 to 3000, 0 to 6100, null to 1000).forEach { (a, b) -> assertNull(Trim.of(a, b, 6000)) }
+    }
+
+    @Test
+    fun `haalt alleen het gekozen stuk op`() {
+        val video = YtDlpArguments.downloadPart(DownloadOptions(), Trim(30_500, 75_200), "/map")
+        assertEquals("*30.500-75.200", video[video.indexOf("--download-sections") + 1])
+        assertEquals(true, "--force-keyframes-at-cuts" in video)
+        val start = YtDlpArguments.downloadPart(DownloadOptions(), Trim(0, 5000), "/map")
+        assertEquals("vanaf het begin hoeft er niets opnieuw gecodeerd", false, start.any { "libx264" in it })
+        assertEquals(0.5f, ProgressParser.parsePart("out_time_us=1000000", Trim(0, 2000)))
+        assertNull(ProgressParser.parsePart("out_time_us=N/A", Trim(0, 2000)))
+        assertNull(ProgressParser.parsePart("123", Trim(0, 2000)))
     }
 
     private val info = MediaInfoParser.parse(
@@ -52,7 +68,7 @@ class TrimAndSizeTest {
         assertEquals(4500L, size(VideoQuality.P1080))
         assertEquals("beeld en geluid in een bestand", 1000L, size(VideoQuality.P480))
         assertEquals(4_000_000L, info.estimatedSize(DownloadOptions(MediaFormat.MP3)))
-        assertEquals(1_000_000L, info.estimatedSize(DownloadOptions(MediaFormat.MP3, trim = Trim(10, 35))))
+        assertEquals(1_000_000L, info.estimatedSize(DownloadOptions(MediaFormat.MP3, trim = Trim(10_000, 35_000))))
         assertNull(info.copy(formats = emptyList()).estimatedSize(DownloadOptions()))
     }
 }

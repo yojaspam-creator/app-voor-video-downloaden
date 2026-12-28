@@ -1,6 +1,7 @@
 package nl.fidyo.app.ui.home
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -38,23 +39,40 @@ import nl.fidyo.app.core.Trim
 import nl.fidyo.app.ui.components.ButtonKind
 import nl.fidyo.app.ui.components.FidyoButton
 import nl.fidyo.app.ui.components.FidyoDialog
-import nl.fidyo.app.ui.formatDuration
+import nl.fidyo.app.ui.components.IconAction
+import nl.fidyo.app.ui.formatTime
 import nl.fidyo.app.ui.theme.FidyoType
 
-/** Kies het stuk met de schuif, of typ de tijden als het precies moet. */
+private const val STEP_MS = 100
+
+/** Zoek het stuk op tijdens het afspelen, met de schuif, of tot op een tiende met de knoppen en tijden. */
 @Composable
 internal fun TrimDialog(
-    duration: Int,
+    durationMs: Int,
     trim: Trim?,
     onChange: (Trim?) -> Unit,
     onDismiss: () -> Unit,
     streams: PreviewStreams? = null,
 ) {
-    var start by rememberSaveable { mutableStateOf(formatDuration((trim?.start ?: 0).toLong())) }
-    var end by rememberSaveable { mutableStateOf(formatDuration((trim?.end ?: duration).toLong())) }
-    val chosen = Trim.of(Trim.parseTime(start), Trim.parseTime(end), duration)
+    var start by rememberSaveable { mutableStateOf(formatTime(trim?.startMs ?: 0)) }
+    var end by rememberSaveable { mutableStateOf(formatTime(trim?.endMs ?: durationMs)) }
+    val chosen = Trim.of(Trim.parseTime(start), Trim.parseTime(end), durationMs)
+    val from = chosen?.startMs ?: 0
+    val to = chosen?.endMs ?: durationMs
+    // Het moment dat het voorbeeld laat zien nadat een grens is verschoven.
+    var shown by remember { mutableStateOf(from) }
     val colors = MaterialTheme.colorScheme
     val sliderLabel = stringResource(R.string.trim_slider)
+
+    fun moveStart(time: Int, show: Boolean = true) {
+        start = formatTime(time.coerceIn(0, durationMs - Trim.MINIMUM_MS))
+        if (show) shown = Trim.parseTime(start) ?: shown
+    }
+
+    fun moveEnd(time: Int, show: Boolean = true) {
+        end = formatTime(time.coerceIn(Trim.MINIMUM_MS, durationMs))
+        if (show) shown = Trim.parseTime(end) ?: shown
+    }
 
     FidyoDialog(onDismiss, Alignment.Start) {
         Text(
@@ -63,33 +81,72 @@ internal fun TrimDialog(
             color = colors.onSurface,
             modifier = Modifier.semantics { heading() },
         )
-        if (streams != null) Preview(streams, chosen)
-        RangeSlider(
-            value = (chosen?.start ?: 0).toFloat()..(chosen?.end ?: duration).toFloat(),
-            onValueChange = {
-                start = formatDuration(it.start.roundToInt().toLong())
-                end = formatDuration(it.endInclusive.roundToInt().toLong())
-            },
-            valueRange = 0f..duration.toFloat(),
-            modifier = Modifier.padding(vertical = 8.dp).semantics { contentDescription = sliderLabel },
-        )
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            TimeField(R.string.trim_from, start, chosen == null, Modifier.weight(1f)) { start = it }
-            TimeField(R.string.trim_to, end, chosen == null, Modifier.weight(1f)) { end = it }
+        val player = streams?.let { rememberClipPlayer(it, shown) }
+        if (player != null && !player.failed) {
+            ClipPreview(player, Modifier.padding(top = 12.dp))
+            FrameStrip(streams.video, durationMs, from..to, player.positionMs, player::seek, Modifier.padding(top = 10.dp))
+        } else if (player != null) {
+            Text(
+                stringResource(R.string.preview_failed),
+                style = FidyoType.hint,
+                color = colors.onSurfaceVariant,
+                modifier = Modifier.padding(top = 10.dp),
+            )
         }
-        Text(
-            if (chosen != null) {
-                stringResource(R.string.trim_length, formatDuration(chosen.seconds.toLong()))
-            } else {
-                stringResource(R.string.trim_invalid, formatDuration(duration.toLong()))
+        RangeSlider(
+            value = from.toFloat()..to.toFloat(),
+            onValueChange = {
+                val newStart = it.start.toStep()
+                val newEnd = it.endInclusive.toStep()
+                if (newStart != from) moveStart(newStart) else if (newEnd != to) moveEnd(newEnd)
             },
-            style = FidyoType.hint,
-            color = if (chosen != null) colors.onSurfaceVariant else colors.error,
-            modifier = Modifier.padding(top = 10.dp, bottom = 16.dp).semantics { liveRegion = LiveRegionMode.Polite },
+            valueRange = 0f..durationMs.toFloat(),
+            modifier = Modifier.padding(vertical = 2.dp).semantics { contentDescription = sliderLabel },
         )
+        if (player != null && !player.failed) {
+            Row(Modifier.padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                // Ligt het nieuwe begin na het einde, of andersom, dan schuift de andere grens naar de rand.
+                HereButton(R.string.trim_start_here, Modifier.weight(1f)) {
+                    val now = player.positionMs.toFloat().toStep()
+                    moveStart(now, show = false)
+                    if (now > to - Trim.MINIMUM_MS) moveEnd(durationMs, show = false)
+                }
+                HereButton(R.string.trim_end_here, Modifier.weight(1f)) {
+                    val now = player.positionMs.toFloat().toStep()
+                    moveEnd(now, show = false)
+                    if (now < from + Trim.MINIMUM_MS) moveStart(0, show = false)
+                    player.pause()
+                }
+            }
+        }
+        TimeRow(R.string.trim_from, start, chosen == null, { start = it }) { moveStart((Trim.parseTime(start) ?: from) + it) }
+        TimeRow(R.string.trim_to, end, chosen == null, { end = it }) { moveEnd((Trim.parseTime(end) ?: to) + it) }
+        Row(Modifier.padding(top = 8.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                if (chosen != null) {
+                    stringResource(R.string.trim_length, formatTime(chosen.lengthMs))
+                } else {
+                    stringResource(R.string.trim_invalid, formatTime(durationMs))
+                },
+                style = FidyoType.hint,
+                color = if (chosen != null) colors.onSurfaceVariant else colors.error,
+                modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
+            )
+            if (player != null && !player.failed && chosen != null) {
+                FidyoButton(
+                    stringResource(R.string.trim_play),
+                    { player.play(chosen) },
+                    kind = ButtonKind.TEXT,
+                    icon = R.drawable.ic_play,
+                    minHeight = 44.dp,
+                    contentPadding = PaddingValues(horizontal = 8.dp),
+                    style = FidyoType.smallButton,
+                )
+            }
+        }
         FidyoButton(
             stringResource(R.string.trim_apply),
-            { onChange(chosen?.takeUnless { it.start == 0 && it.end == duration }) },
+            { onChange(chosen?.takeUnless { it.startMs == 0 && it.endMs == durationMs }) },
             Modifier.fillMaxWidth(),
             enabled = chosen != null,
             minHeight = 52.dp,
@@ -97,7 +154,7 @@ internal fun TrimDialog(
         FidyoButton(
             stringResource(R.string.trim_all),
             { onChange(null) },
-            Modifier.fillMaxWidth().padding(top = 6.dp),
+            Modifier.fillMaxWidth().padding(top = 4.dp),
             kind = ButtonKind.TEXT,
             minHeight = 48.dp,
             style = FidyoType.cardTitle,
@@ -105,31 +162,51 @@ internal fun TrimDialog(
     }
 }
 
+private fun Float.toStep() = (this / STEP_MS).roundToInt() * STEP_MS
+
 /** De speler stopt zodra het venster sluit of de app naar de achtergrond gaat. */
 @Composable
-private fun Preview(streams: PreviewStreams, chosen: Trim?) {
+private fun rememberClipPlayer(streams: PreviewStreams, shownMs: Int): ClipPlayer {
     val context = LocalContext.current
     val player = remember(streams) { ClipPlayer(context, streams) }
     DisposableEffect(player) { onDispose(player::release) }
-    LifecycleStartEffect(player) { onStopOrDispose { if (player.playing) player.toggle() } }
-    LaunchedEffect(player, chosen) {
+    LifecycleStartEffect(player) { onStopOrDispose { player.pause() } }
+    LaunchedEffect(player, shownMs) {
         // Tijdens het schuiven niet bij elke stap opnieuw laden.
         delay(150)
-        chosen?.let(player::select)
+        player.seek(shownMs)
     }
-    ClipPreview(player, Modifier.padding(top = 12.dp))
+    return player
 }
 
 @Composable
-private fun TimeField(label: Int, value: String, isError: Boolean, modifier: Modifier, onChange: (String) -> Unit) =
-    OutlinedTextField(
-        value,
-        onChange,
-        modifier,
-        textStyle = FidyoType.input,
-        label = { Text(stringResource(label), style = FidyoType.label) },
-        isError = isError,
-        singleLine = true,
-        shape = RoundedCornerShape(14.dp),
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-    )
+private fun HereButton(label: Int, modifier: Modifier, onClick: () -> Unit) = FidyoButton(
+    stringResource(label),
+    onClick,
+    modifier,
+    kind = ButtonKind.TONAL,
+    minHeight = 44.dp,
+    radius = 14.dp,
+    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+    style = FidyoType.smallButton,
+)
+
+@Composable
+private fun TimeRow(label: Int, value: String, isError: Boolean, onChange: (String) -> Unit, onStep: (Int) -> Unit) {
+    val name = stringResource(label)
+    Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+        IconAction(R.drawable.ic_minus, stringResource(R.string.trim_earlier, name), { onStep(-STEP_MS) })
+        OutlinedTextField(
+            value,
+            onChange,
+            Modifier.weight(1f),
+            textStyle = FidyoType.input,
+            label = { Text(name, style = FidyoType.label) },
+            isError = isError,
+            singleLine = true,
+            shape = RoundedCornerShape(14.dp),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+        )
+        IconAction(R.drawable.ic_add, stringResource(R.string.trim_later, name), { onStep(STEP_MS) })
+    }
+}

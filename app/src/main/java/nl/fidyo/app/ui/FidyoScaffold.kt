@@ -40,6 +40,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -49,6 +52,7 @@ import androidx.compose.ui.unit.dp
 import nl.fidyo.app.R
 import nl.fidyo.app.ui.components.focusRing
 import nl.fidyo.app.ui.theme.FidyoType
+import nl.fidyo.app.ui.theme.LocalFidyoLook
 
 enum class Tab(@param:StringRes val label: Int, @param:DrawableRes val icon: Int) {
     HOME(R.string.tab_home, R.drawable.ic_add),
@@ -67,8 +71,15 @@ fun FidyoScaffold(
     snackbar: SnackbarHostState,
     content: @Composable (PaddingValues) -> Unit,
 ) {
+    val glowEnd = with(LocalDensity.current) { 365.dp.toPx() }
+    val background = Brush.verticalGradient(
+        listOf(LocalFidyoLook.current.glow, MaterialTheme.colorScheme.background),
+        endY = glowEnd,
+    )
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
+        modifier = Modifier.background(background),
+        containerColor = Color.Transparent,
+        contentColor = MaterialTheme.colorScheme.onBackground,
         bottomBar = { NavigationBar(tab, onTab) },
         snackbarHost = { SnackbarHost(snackbar) },
         contentWindowInsets = systemSpace.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
@@ -79,7 +90,7 @@ fun FidyoScaffold(
 @Composable
 private fun NavigationBar(tab: Tab, onTab: (Tab) -> Unit) {
     Column(Modifier.background(MaterialTheme.colorScheme.surface)) {
-        HorizontalDivider()
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         Row(
             Modifier
                 .windowInsetsPadding(
@@ -99,10 +110,10 @@ private fun NavigationItem(tab: Tab, selected: Boolean, onClick: () -> Unit, mod
     val colors = MaterialTheme.colorScheme
     val interactions = remember { MutableInteractionSource() }
     val indicator by animateColorAsState(
-        if (selected) colors.primary else colors.primary.copy(alpha = 0f), tween(180), label = "vlak",
+        if (selected) colors.primaryContainer else colors.primaryContainer.copy(alpha = 0f), tween(180), label = "vlak",
     )
     val icon by animateColorAsState(
-        if (selected) colors.onPrimary else colors.onSurfaceVariant, tween(180), label = "icoon",
+        if (selected) colors.primary else colors.onSurfaceVariant, tween(180), label = "icoon",
     )
     Column(
         modifier
@@ -126,7 +137,7 @@ private fun NavigationItem(tab: Tab, selected: Boolean, onClick: () -> Unit, mod
         Text(
             stringResource(tab.label),
             style = FidyoType.navigation,
-            fontWeight = if (selected) FontWeight.W700 else FontWeight.W500,
+            fontWeight = if (selected) FontWeight.W800 else FontWeight.W500,
             color = if (selected) colors.primary else colors.onSurfaceVariant,
             textAlign = TextAlign.Center,
             modifier = Modifier.padding(horizontal = 2.dp),

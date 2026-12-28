@@ -11,14 +11,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import nl.fidyo.app.core.FidyoError
 import nl.fidyo.app.core.LinkParser
 import nl.fidyo.app.core.LinkResult
 import nl.fidyo.app.core.MediaFormat
-import nl.fidyo.app.core.Platform
 import nl.fidyo.app.data.Settings
 import nl.fidyo.app.ui.missingPermissions
 import nl.fidyo.app.ui.share.ShareSheet
@@ -80,7 +78,7 @@ class ShareActivity : ComponentActivity() {
         // In de scope van de app: een gedraaid scherm mag de download niet laten vallen.
         container.scope.launch {
             val options = container.settings.settings.first().defaults.copy(format = chosen)
-            container.queue.enqueueDirect(link.url, link.platform, getString(R.string.direct_title, link.platform.label), options)
+            container.queue.enqueueDirect(link.url, link.platform, getString(R.string.direct_title), options)
         }.invokeOnCompletion { error ->
             if (error == null) Toast.makeText(applicationContext, R.string.download_started, Toast.LENGTH_SHORT).show()
             // Pas sluiten als de dienst loopt; vanaf de achtergrond mag die niet starten.
@@ -97,13 +95,6 @@ class ShareActivity : ComponentActivity() {
         )
         finish()
     }
-
-    private val Platform.label: String
-        get() = when (this) {
-            Platform.YOUTUBE -> "YouTube"
-            Platform.TIKTOK -> "TikTok"
-            Platform.INSTAGRAM -> "Instagram"
-        }
 
     private companion object {
         const val KEY_FORMAT = "formaat"

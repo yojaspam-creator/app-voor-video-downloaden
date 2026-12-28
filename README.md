@@ -53,8 +53,8 @@ python3 tools/testserver.py MAP
 | `data` | Geschiedenis, instellingen en opslag in Download/FIDYO |
 | `ui` | Schermen; kleuren en letters staan in `ui/theme`, herbruikbare onderdelen in `ui/components` |
 
-Het uiterlijk volgt de [ontwerpgids](docs/ontwerpgids.md). De pagina Instellingen en de status na het
-starten van een download zijn daarna aangepast en wijken bewust af.
+Het uiterlijk volgt de [ontwerpgids](docs/ontwerpgids.md) (Maatje). Knippen, het venster in het deelmenu
+en de status na het starten van een download staan daar niet in en volgen dezelfde stijl.
 
 ## Ondertekenen
 
@@ -66,6 +66,6 @@ eigen gebruik. Voor publicatie stel je in GitHub de secrets `FIDYO_KEYSTORE_BASE
 
 GPL-3.0, zie [LICENSE](LICENSE). Dat is verplicht, omdat FIDYO de GPL-library
 [youtubedl-android](https://github.com/yausername/youtubedl-android) gebruikt. De app bevat verder
-yt-dlp, FFmpeg, Python, QuickJS en AndroidX Media3, en het lettertype Plus Jakarta Sans (OFL 1.1, tekst in
+yt-dlp, FFmpeg, Python, QuickJS en AndroidX Media3, en de lettertypen Plus Jakarta Sans en DM Sans (OFL 1.1, tekst in
 `app/src/main/assets/licenties`). De werking is geïnspireerd op
 [Seal](https://github.com/JunkFood02/Seal); er is geen code of vormgeving van Seal overgenomen.

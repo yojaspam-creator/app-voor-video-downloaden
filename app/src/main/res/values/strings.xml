@@ -14,7 +14,7 @@
     <string name="search">Video ophalen</string>
     <string name="home_title">Nieuwe download</string>
     <string name="home_hint">Plak een link en kies daarna voor video (MP4) of audio (MP3).</string>
-    <string name="share_tip">Tik in een andere app op Delen en kies FIDYO.</string>
+    <string name="share_tip">Of tik in een andere app op Delen en kies FIDYO.</string>
     <string name="loading_info">Video ophalen…</string>
     <string name="loading_formats">We zoeken de beschikbare formaten.</string>
     <string name="loading_failed">Ophalen mislukt</string>
@@ -28,13 +28,13 @@
     <string name="quality_best">Beste</string>
     <string name="quality_height">%1$dp</string>
     <string name="quality_hint_h264">Geschikt voor de meeste apparaten (H.264).</string>
-    <string name="quality_hint_h264_tiktok">Geschikt voor de meeste apparaten (H.264). TikTok levert dit soms in lagere resolutie; kies dan Beste.</string>
+    <string name="quality_hint_h264_tiktok">Geschikt voor de meeste apparaten (H.264). Soms is de resolutie dan lager; kies in dat geval Beste.</string>
     <string name="quality_hint_best">Hoogste resolutie van deze video.</string>
     <string name="quality_hint_above_1080">Beste beeld. Speelt hij niet af? Kies 1080p.</string>
     <string name="quality_hint_audio">Je bewaart alleen het geluid.</string>
     <string name="bitrate_kbps">%1$d kbps</string>
     <string name="download">Downloaden</string>
-    <string name="download_size">Downloaden · ± %1$s</string>
+    <string name="approximate_size">± %1$s</string>
 
     <!-- Knippen -->
     <string name="trim">Knippen</string>
@@ -55,7 +55,7 @@
     <string name="video">Video</string>
     <string name="audio">Audio</string>
     <string name="close">Sluiten</string>
-    <string name="direct_title">Video van %1$s</string>
+    <string name="direct_title">Nieuwe video</string>
     <string name="download_started">Download gestart</string>
 
     <!-- Voortgang -->
@@ -92,7 +92,8 @@
     <string name="retry">Opnieuw proberen</string>
     <string name="open">Openen</string>
     <string name="cancel_download">Download van %1$s annuleren</string>
-    <string name="share_download">%1$s delen</string>
+    <string name="file_actions">Acties voor %1$s</string>
+    <string name="delete">Verwijderen</string>
     <string name="delete_download">%1$s verwijderen</string>
     <string name="delete_title">Download verwijderen?</string>
     <string name="delete_message">‘%1$s’ verdwijnt uit je geschiedenis. Wil je het bestand ook van je apparaat verwijderen?</string>
@@ -103,32 +104,24 @@
     <string name="no_app">Er is geen app gevonden die dit bestand kan openen.</string>
 
     <!-- Instellingen -->
-    <string name="settings_defaults">Downloaden</string>
+    <string name="settings_defaults">Standaardkeuze</string>
     <string name="settings_video_quality">Videokwaliteit</string>
     <string name="settings_audio_quality">Audiokwaliteit</string>
-    <string name="settings_mobile_data">Mobiel netwerk</string>
-    <string name="mobile_data_on">Wifi en mobiel netwerk</string>
-    <string name="mobile_data_off">Alleen via wifi</string>
+    <string name="settings_network">Netwerk</string>
+    <string name="settings_mobile_data">Mobiel netwerk gebruiken</string>
+    <string name="mobile_data_on">Aan · Wifi en mobiel netwerk</string>
+    <string name="mobile_data_off">Uit · Alleen via wifi</string>
     <string name="settings_appearance">Weergave</string>
     <string name="settings_theme">Thema</string>
     <string name="theme_system">Systeem</string>
-    <string name="theme_system_hint">Volgt je telefoon</string>
     <string name="theme_light">Licht</string>
     <string name="theme_dark">Donker</string>
-    <string name="settings_dynamic_color">Systeemkleuren</string>
-    <string name="dynamic_color_on">Kleuren van je achtergrond</string>
-    <string name="dynamic_color_off">Kleuren van FIDYO</string>
+    <string name="settings_dynamic_color">Kleuren van je achtergrond</string>
+    <string name="dynamic_color_on">Aan · Kleuren van je achtergrond</string>
+    <string name="dynamic_color_off">Uit · Vanaf Android 12</string>
     <string name="settings_downloader">Downloader</string>
-    <string name="ytdlp_version">yt-dlp %1$s</string>
-    <string name="update_action">Bijwerken</string>
-    <string name="update_retry">Opnieuw</string>
-    <string name="video_best_hint">Hoogste resolutie</string>
-    <string name="video_1080_hint">Speelt op vrijwel elk apparaat</string>
-    <string name="video_720_hint">Kleiner bestand</string>
-    <string name="audio_320_hint">Beste geluid</string>
-    <string name="audio_192_hint">Goed geluid, kleiner bestand</string>
-    <string name="smallest_file">Kleinste bestand</string>
-    <string name="ytdlp_hint">Controleert elke week op updates</string>
+    <string name="ytdlp_version">Versie van yt-dlp</string>
+    <string name="ytdlp_hint">FIDYO controleert wekelijks op updates.</string>
     <string name="ytdlp_update">yt-dlp bijwerken</string>
     <string name="ytdlp_updating">Bezig met bijwerken…</string>
     <string name="update_done">yt-dlp is bijgewerkt.</string>
@@ -136,9 +129,9 @@
     <string name="update_busy">Er loopt nog een download. Probeer het daarna opnieuw.</string>
     <string name="update_failed">Bijwerken mislukt. Controleer je internetverbinding en probeer het opnieuw.</string>
     <string name="settings_about">Over FIDYO</string>
-    <string name="about_intro">Gratis, zonder account of advertenties</string>
+    <string name="about_intro">Gratis, zonder account en zonder advertenties. Bewaar een video als MP4 of het geluid als MP3.</string>
     <string name="about_version">FIDYO %1$s</string>
-    <string name="about_licences">Vrije software onder GPL-3.0, met yt-dlp, ffmpeg, Python, QuickJS en Plus Jakarta Sans.</string>
+    <string name="about_licences">Vrije software onder GPL-3.0, met yt-dlp, FFmpeg, Python, QuickJS en AndroidX Media3. Letters: Plus Jakarta Sans en DM Sans.</string>
     <string name="designed_by" translatable="false">Designed by Youssef Ja</string>
 
     <!-- Meldingen -->
@@ -148,7 +141,7 @@
 
     <!-- Fouten -->
     <string name="error_invalid_link">Dit is geen geldige link. Kopieer de link opnieuw en plak hem hier.</string>
-    <string name="error_unsupported_site">FIDYO werkt alleen met links van YouTube, TikTok en Instagram.</string>
+    <string name="error_unsupported_site">FIDYO werkt niet met links van deze website. Gebruik een link uit een andere videoapp.</string>
     <string name="error_not_a_single_video">Deze link gaat niet naar één video. Open de video zelf en kopieer daar de link.</string>
     <string name="error_no_internet">Geen internetverbinding. Controleer je wifi of mobiele netwerk en probeer het opnieuw.</string>
     <string name="error_mobile_data_off">Downloaden via het mobiele netwerk staat uit. Maak verbinding met wifi of pas dit aan bij Instellingen.</string>

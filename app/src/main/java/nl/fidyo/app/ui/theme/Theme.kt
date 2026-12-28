@@ -18,11 +18,20 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.core.graphics.ColorUtils
 import nl.fidyo.app.data.ThemeMode
 
-/** Wat het ontwerp naast de Material-kleuren nodig heeft: [glow] is het verloop bovenaan Nieuw. */
+/** Wat het ontwerp naast de Material-kleuren nodig heeft. */
 @Immutable
-data class FidyoLook(val dark: Boolean, val glow: Color)
+data class FidyoLook(
+    val dark: Boolean,
+    /** Kleur bovenaan elk scherm, die overgaat in de achtergrond. */
+    val glow: Color,
+    /** Verloop van de hoofdknop. */
+    val button: List<Color>,
+    /** Verloop van de lopende download, met [onActive] voor de tekst erop. */
+    val active: List<Color>,
+    val onActive: Color,
+)
 
-val LocalFidyoLook = staticCompositionLocalOf { FidyoLook(dark = false, glow = GlowLight) }
+val LocalFidyoLook = staticCompositionLocalOf { LookLight }
 
 @Composable
 fun ThemeMode.isDark(): Boolean = when (this) {
@@ -44,11 +53,21 @@ fun FidyoTheme(dark: Boolean, dynamicColor: Boolean, content: @Composable () -> 
         }
     }
     val colors = wallpaper ?: if (dark) FidyoDark else FidyoLight
-    val glow = wallpaper?.surfaceContainer ?: if (dark) GlowDark else GlowLight
-    CompositionLocalProvider(LocalFidyoLook provides FidyoLook(dark, glow)) {
+    val own = if (dark) LookDark else LookLight
+    val look = if (wallpaper == null) own else wallpaper.look(dark)
+    CompositionLocalProvider(LocalFidyoLook provides look) {
         MaterialTheme(colorScheme = colors, typography = FidyoTypography, content = content)
     }
 }
+
+/** Dezelfde onderdelen, maar in de kleuren van de achtergrond. Effen, zodat het contrast klopt. */
+private fun ColorScheme.look(dark: Boolean) = FidyoLook(
+    dark = dark,
+    glow = surfaceContainer,
+    button = listOf(primary, primary),
+    active = if (dark) listOf(primaryContainer, primaryContainer) else listOf(primary, primary),
+    onActive = if (dark) onPrimaryContainer else onPrimary,
+)
 
 /** Systeemkleuren verschillen per fabrikant; bij te weinig contrast gebruikt FIDYO de eigen kleuren. */
 internal fun ColorScheme.isReadable(): Boolean = listOf(

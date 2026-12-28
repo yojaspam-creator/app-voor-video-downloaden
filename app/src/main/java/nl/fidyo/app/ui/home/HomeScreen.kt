@@ -27,7 +27,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
@@ -43,8 +42,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
@@ -60,6 +59,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.offset
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import nl.fidyo.app.R
 import nl.fidyo.app.core.AudioBitrate
@@ -79,7 +79,9 @@ import nl.fidyo.app.ui.components.ButtonKind
 import nl.fidyo.app.ui.components.ChoiceGroup
 import nl.fidyo.app.ui.components.DownloadIllustration
 import nl.fidyo.app.ui.components.FidyoButton
+import nl.fidyo.app.ui.components.FormatChoice
 import nl.fidyo.app.ui.components.Logo
+import nl.fidyo.app.ui.components.Mark
 import nl.fidyo.app.ui.components.MaxContentWidth
 import nl.fidyo.app.ui.components.PagePadding
 import nl.fidyo.app.ui.components.ProgressTrack
@@ -90,15 +92,12 @@ import nl.fidyo.app.ui.downloads.DownloadsViewModel
 import nl.fidyo.app.ui.downloads.actions
 import nl.fidyo.app.ui.formatBytes
 import nl.fidyo.app.ui.formatDuration
-import nl.fidyo.app.ui.iconRes
-import nl.fidyo.app.ui.labelRes
 import nl.fidyo.app.ui.messageRes
 import nl.fidyo.app.ui.missingPermissions
 import nl.fidyo.app.ui.qualityText
 import nl.fidyo.app.ui.theme.DurationBackground
 import nl.fidyo.app.ui.theme.DurationText
 import nl.fidyo.app.ui.theme.FidyoType
-import nl.fidyo.app.ui.theme.LocalFidyoLook
 import nl.fidyo.app.ui.trimText
 
 data class HomeActions(
@@ -169,7 +168,7 @@ fun HomeScreen(
     LaunchedEffect(preview::class) { scroll.scrollTo(0) }
 
     BoxWithConstraints(
-        Modifier.fillMaxSize().glow(atStart).padding(padding).consumeWindowInsets(padding).imePadding(),
+        Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding(),
         contentAlignment = Alignment.TopCenter,
     ) {
         // Bij grote letters, een laag scherm of een open toetsenbord krijgt de bediening de ruimte.
@@ -185,29 +184,52 @@ fun HomeScreen(
                     .padding(start = PagePadding, end = PagePadding, top = 14.dp, bottom = 16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Logo()
+                val compact = preview is Preview.Ready
+                if (!compact) Logo()
                 when {
                     atStart -> StartHeader(showIllustration)
                     preview is Preview.Loading -> LoadingHeader(preview.updating, showIllustration)
                     preview is Preview.Failed -> Title(R.string.home_title, top = 45.dp, bottom = 27.dp, style = FidyoType.statusTitle)
-                    else -> Spacer(Modifier.height(18.dp))
+                    preview is Preview.Started -> Spacer(Modifier.height(18.dp))
                 }
                 if (preview is Preview.Started) {
                     DownloadStatusView(preview, active, updating, largeText, downloadActions)
                     return@Column
                 }
-                LinkField(
-                    text = state.text,
-                    onTextChange = actions.changeText,
-                    onSubmit = ::load,
-                    onPaste = actions.paste,
-                    readOnly = preview is Preview.Loading,
-                    isError = preview is Preview.Failed,
-                    errorText = linkError?.let { stringResource(it.messageRes) },
-                    pasteInside = !largeText,
-                )
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(13.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (compact) Mark()
+                    val canPaste = atStart && state.text.isEmpty()
+                    LinkField(
+                        text = state.text,
+                        onTextChange = actions.changeText,
+                        onSubmit = ::load,
+                        readOnly = preview is Preview.Loading,
+                        isError = preview is Preview.Failed,
+                        errorText = linkError?.let { stringResource(it.messageRes) },
+                        style = when {
+                            compact -> LinkFieldStyle.COMPACT
+                            canPaste && !largeText -> LinkFieldStyle.START
+                            else -> LinkFieldStyle.FIELD
+                        },
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        if (canPaste) {
+                            FidyoButton(
+                                stringResource(R.string.paste),
+                                actions.paste,
+                                Modifier.fillMaxWidth().padding(top = 12.dp),
+                                icon = R.drawable.ic_paste,
+                                minHeight = 58.dp,
+                                radius = 16.dp,
+                            )
+                        }
+                    }
+                }
                 when {
-                    atStart -> StartActions(state.text, largeText, actions.paste, ::load)
+                    atStart -> StartActions(state.text, largeText, ::load)
                     preview is Preview.Failed -> ErrorCard(
                         preview.error,
                         updating,
@@ -224,21 +246,9 @@ fun HomeScreen(
                     )
                 }
             }
-            if (preview is Preview.Ready) DownloadBar(preview.info, state.options, actions.download)
+            if (preview is Preview.Ready) DownloadBar(preview.info, state.options, largeText, actions.download)
         }
     }
-}
-
-@Composable
-private fun Modifier.glow(visible: Boolean): Modifier {
-    if (!visible) return this
-    val end = with(LocalDensity.current) { 365.dp.toPx() }
-    return background(
-        Brush.verticalGradient(
-            listOf(LocalFidyoLook.current.glow, MaterialTheme.colorScheme.background),
-            endY = end,
-        ),
-    )
 }
 
 @Composable
@@ -262,16 +272,16 @@ private fun Explanation(text: Int, modifier: Modifier = Modifier) = Text(
 @Composable
 private fun StartHeader(showIllustration: Boolean) {
     AnimatedVisibility(showIllustration) {
-        DownloadIllustration(Modifier.padding(top = 29.dp).size(width = 280.dp, height = 208.dp))
+        DownloadIllustration(Modifier.padding(top = 20.dp).size(width = 220.dp, height = 163.dp))
     }
-    Title(R.string.home_title, top = if (showIllustration) 9.dp else 28.dp, bottom = 9.dp)
-    Explanation(R.string.home_hint, Modifier.padding(bottom = 30.dp).widthIn(max = 260.dp))
+    Title(R.string.home_title, top = if (showIllustration) 2.dp else 28.dp, bottom = 9.dp)
+    Explanation(R.string.home_hint, Modifier.padding(bottom = 22.dp).widthIn(max = 260.dp))
 }
 
 @Composable
 private fun LoadingHeader(updating: Boolean, showIllustration: Boolean) {
     if (showIllustration) {
-        DownloadIllustration(Modifier.padding(top = 60.dp).size(width = 210.dp, height = 156.dp))
+        DownloadIllustration(Modifier.padding(top = 66.dp).size(width = 208.dp, height = 154.dp))
     }
     Column(
         Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
@@ -293,41 +303,32 @@ private fun LoadingHeader(updating: Boolean, showIllustration: Boolean) {
 }
 
 @Composable
-private fun StartActions(text: String, largeText: Boolean, onPaste: () -> Unit, onLoad: () -> Unit) {
+private fun StartActions(text: String, largeText: Boolean, onLoad: () -> Unit) {
     val usable = remember(text) { LinkParser.parse(text) is LinkResult.Valid }
-    if (largeText && text.isEmpty()) {
-        FidyoButton(
-            stringResource(R.string.paste),
-            onPaste,
-            Modifier.fillMaxWidth().padding(top = 14.dp),
-            icon = R.drawable.ic_paste,
-        )
-    }
     FidyoButton(
         stringResource(R.string.search),
         onLoad,
         Modifier.fillMaxWidth().padding(top = 14.dp),
-        trailingIcon = if (largeText) null else R.drawable.ic_forward,
+        icon = if (text.isEmpty()) null else R.drawable.ic_forward,
+        trailingIcon = if (largeText || text.isNotEmpty()) null else R.drawable.ic_forward,
         enabled = usable,
     )
     Row(
-        Modifier.fillMaxWidth().padding(start = 11.dp, end = 11.dp, top = 32.dp),
-        horizontalArrangement = Arrangement.spacedBy(13.dp),
+        Modifier.fillMaxWidth().padding(start = 22.dp, end = 11.dp, top = 28.dp),
+        horizontalArrangement = Arrangement.spacedBy(18.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Surface(
-            shape = CircleShape,
-            color = MaterialTheme.colorScheme.primaryContainer,
-            contentColor = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(44.dp),
-        ) {
-            Icon(painterResource(R.drawable.ic_share), contentDescription = null, Modifier.padding(12.dp))
-        }
+        Icon(
+            painterResource(R.drawable.ic_share),
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(22.dp),
+        )
         Text(
             stringResource(R.string.share_tip),
             style = FidyoType.detail,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.widthIn(max = if (largeText) Dp.Unspecified else 205.dp),
+            modifier = Modifier.widthIn(max = if (largeText) Dp.Unspecified else 225.dp),
         )
     }
 }
@@ -407,15 +408,8 @@ private fun ReadyPreview(
                 TrimButton(duration, options.trim, preview.info) { onOptionsChange(options.copy(trim = it)) }
             }
         }
-        ChoiceGroup(
-            label = stringResource(R.string.format),
-            options = MediaFormat.entries,
-            selected = options.format,
-            optionText = { stringResource(it.labelRes) },
-            optionIcon = { it.iconRes },
-            onSelect = { onOptionsChange(options.copy(format = it)) },
-        )
-        Crossfade(options.format, Modifier.padding(top = 12.dp), tween(180), label = "kwaliteit") { format ->
+        FormatChoice(options.format, onSelect = { onOptionsChange(options.copy(format = it)) })
+        Crossfade(options.format, Modifier.padding(top = 14.dp), tween(180), label = "kwaliteit") { format ->
             Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
                 QualityChoice(format, preview.info, options, onOptionsChange)
                 Text(
@@ -467,18 +461,17 @@ private fun TrimButton(duration: Int, trim: Trim?, info: MediaInfo, onChange: (T
 
 /** Blijft in beeld, ook als de keuzes erboven niet op het scherm passen. */
 @Composable
-private fun DownloadBar(info: MediaInfo, options: DownloadOptions, onDownload: () -> Unit) {
+private fun DownloadBar(info: MediaInfo, options: DownloadOptions, largeText: Boolean, onDownload: () -> Unit) {
     val size = remember(info, options) { info.estimatedSize(options) }
+    val sizeText = size?.let { stringResource(R.string.approximate_size, formatBytes(it)) }
+    // Bij grote letters past de grootte niet naast de tekst.
     FidyoButton(
-        if (size == null) {
-            stringResource(R.string.download)
-        } else {
-            stringResource(R.string.download_size, formatBytes(size))
-        },
+        listOfNotNull(stringResource(R.string.download), sizeText.takeIf { largeText }).joinToString(" "),
         onDownload,
         Modifier.widthIn(max = MaxContentWidth).fillMaxWidth()
             .padding(start = PagePadding, end = PagePadding, top = 8.dp, bottom = 10.dp),
         icon = R.drawable.ic_download,
+        detail = sizeText.takeUnless { largeText },
     )
 }
 
@@ -522,9 +515,9 @@ internal fun VideoSummary(
             Modifier.fillMaxWidth().padding(bottom = 24.dp),
             horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Cover(info, format, 18.dp, Modifier.size(width = 126.dp, height = 224.dp))
+            Cover(info, format, 18.dp, Modifier.size(width = 130.dp, height = 231.dp))
             Column(Modifier.weight(1f).padding(top = 5.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                VideoTexts(info, FidyoType.settingsSection, MAX_TITLE_LINES)
+                VideoTexts(info, FidyoType.smallSection, MAX_TITLE_LINES)
                 action()
             }
         }
@@ -532,9 +525,9 @@ internal fun VideoSummary(
         val size = if (info.isPortrait) {
             Modifier.size(width = 126.dp, height = 224.dp)
         } else {
-            Modifier.fillMaxWidth().aspectRatio(16f / 9f)
+            Modifier.widen(8.dp).fillMaxWidth().aspectRatio(16f / 9f)
         }
-        Cover(info, format, 20.dp, size)
+        Cover(info, format, 22.dp, size)
         val texts = @Composable { modifier: Modifier ->
             Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 VideoTexts(info, FidyoType.title, titleLines)
@@ -596,6 +589,13 @@ private fun Cover(info: MediaInfo, format: MediaFormat, radius: Dp, modifier: Mo
             }
         }
     }
+}
+
+/** Het beeld steekt aan beide kanten iets uit buiten de tekst eronder. */
+private fun Modifier.widen(extra: Dp) = layout { measurable, constraints ->
+    val outset = extra.roundToPx()
+    val placeable = measurable.measure(constraints.offset(horizontal = 2 * outset))
+    layout(placeable.width - 2 * outset, placeable.height) { placeable.place(-outset, 0) }
 }
 
 private const val LARGE_TEXT = 1.3f

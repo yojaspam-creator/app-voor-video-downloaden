@@ -21,29 +21,33 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import nl.fidyo.app.R
 import nl.fidyo.app.ui.theme.LocalFidyoLook
+import nl.fidyo.app.ui.theme.LogoDark
+import nl.fidyo.app.ui.theme.LogoLight
 
-/** Volledig logo. Logo en illustratie houden altijd de merkkleuren. */
+/** Gezichtje met woordmerk. */
 @Composable
 fun Logo(modifier: Modifier = Modifier) = Image(
-    painterResource(if (LocalFidyoLook.current.dark) R.drawable.logo_dark else R.drawable.logo_light),
+    painterResource(R.drawable.logo),
     contentDescription = "FIDYO",
-    modifier = modifier.size(width = 111.dp, height = 30.5.dp),
+    colorFilter = ColorFilter.tint(logoColor),
+    modifier = modifier.size(width = 108.dp, height = 36.dp),
 )
 
-/** De losse F in de schermkoppen. */
+/** Alleen het gezichtje. */
 @Composable
 fun Mark(modifier: Modifier = Modifier) = Image(
-    painterResource(if (LocalFidyoLook.current.dark) R.drawable.mark_dark else R.drawable.mark_light),
+    painterResource(R.drawable.mark),
     contentDescription = null,
-    modifier = modifier.size(width = 35.dp, height = 33.dp),
+    colorFilter = ColorFilter.tint(logoColor),
+    modifier = modifier.size(33.dp),
 )
 
+private val logoColor
+    @Composable get() = if (LocalFidyoLook.current.dark) LogoDark else LogoLight
+
 @Composable
-fun DownloadIllustration(modifier: Modifier = Modifier) = Image(
-    painterResource(if (LocalFidyoLook.current.dark) R.drawable.illustration_dark else R.drawable.illustration_light),
-    contentDescription = null,
-    modifier = modifier,
-)
+fun DownloadIllustration(modifier: Modifier = Modifier) =
+    Image(painterResource(R.drawable.illustration), contentDescription = null, modifier = modifier)
 
 /** Leeg bakje voor de lege lijst. Getekend in themakleuren, omdat het op gekleurde vlakken ligt. */
 @Composable

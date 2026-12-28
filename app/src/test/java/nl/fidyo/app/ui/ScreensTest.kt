@@ -192,7 +192,7 @@ class ScreensTest {
     @Test
     fun `foute link krijgt uitleg onder het veld`() {
         showHome(HomeState("https://vimeo.com/1", Preview.Failed(FidyoError.UNSUPPORTED_SITE)))
-        compose.onNodeWithText("FIDYO werkt alleen met links van YouTube, TikTok en Instagram.").assertIsDisplayed()
+        compose.onNodeWithText("FIDYO werkt niet met links van deze website. Gebruik een link uit een andere videoapp.").assertIsDisplayed()
         compose.onNodeWithText("Opnieuw proberen").assertDoesNotExist()
         save("02b-foute-link")
     }
@@ -221,12 +221,12 @@ class ScreensTest {
         )
         compose.onNodeWithText("08:42").assertIsDisplayed()
         save("05-video")
-        assertFullyVisible("Downloaden · ± 408,0 MB")
+        assertFullyVisible("± 408,0 MB")
         assertFullyVisible("Knippen")
         compose.onNodeWithText("Beste").assertIsSelected()
         compose.onNodeWithText("720p").performScrollTo().performClick()
         assertEquals(VideoQuality.P720, chosen?.videoQuality)
-        compose.onNodeWithText("Audio (MP3)").performClick()
+        compose.onNodeWithText("Audio").performClick()
         assertEquals(MediaFormat.MP3, chosen?.format)
         compose.onNodeWithText("Downloaden", substring = true).performClick()
         assertEquals(1, downloads)
@@ -349,6 +349,7 @@ class ScreensTest {
             entity(5, "Boven de wolken", DownloadStatus.QUEUED, MediaFormat.MP4),
             entity(4, "In de Dolomieten", DownloadStatus.RUNNING, MediaFormat.MP4),
             entity(3, "Akoestische sessie", DownloadStatus.DONE, MediaFormat.MP3),
+            entity(2, "Zon boven de bergen", DownloadStatus.DONE, MediaFormat.MP4),
         )
         var cancelled: Long? = null
         val active = ActiveDownload(4, "x", DownloadProgress(Stage.VIDEO, 0.45f, 2_500_000, 12))
@@ -357,8 +358,29 @@ class ScreensTest {
         compose.onNodeWithText("2,5 MB/s").assertIsDisplayed()
         compose.onNodeWithText("Nog 0:12").assertIsDisplayed()
         save("08-downloads")
+        val details = compose.onNodeWithText("MP3 · 320 kbps · 24,6 MB", useUnmergedTree = true).fetchSemanticsNode()
+        assertTrue("grootte past op één regel", details.size.height < 20 * 3)
         compose.onNodeWithContentDescription("Download van Boven de wolken annuleren").performClick()
         assertEquals(5L, cancelled)
+    }
+
+    @Test
+    fun `gelukte download openen, delen en verwijderen`() {
+        val list = listOf(
+            entity(2, "Akoestische sessie", DownloadStatus.DONE, MediaFormat.MP3),
+            entity(1, "Zon boven de bergen", DownloadStatus.DONE, MediaFormat.MP4),
+        )
+        val chosen = mutableListOf<String>()
+        val actions = DownloadActions(
+            open = { chosen += "open ${it.id}" }, share = { chosen += "deel ${it.id}" }, delete = { chosen += "wis ${it.id}" },
+        )
+        showDownloads(list, actions = actions)
+        compose.onNodeWithText("Zon boven de bergen").performClick()
+        compose.onNodeWithContentDescription("Acties voor Akoestische sessie").performClick()
+        compose.onNodeWithText("Delen").performClick()
+        compose.onNodeWithContentDescription("Acties voor Zon boven de bergen").performClick()
+        compose.onNodeWithText("Verwijderen").performClick()
+        assertEquals(listOf("open 1", "deel 2", "wis 1"), chosen)
     }
 
     @Test
@@ -416,25 +438,27 @@ class ScreensTest {
         val actions = SettingsActions(mobileData = { mobile = it }, update = { updates++ })
         show(Tab.SETTINGS) { SettingsScreen(Settings(ytDlpVersion = "2026.12.12"), false, false, it, actions) }
         save("12-instellingen-boven")
-        compose.onNodeWithText("Mobiel netwerk").assertIsOn().performClick()
+        compose.onNodeWithText("Mobiel netwerk gebruiken").performScrollTo().assertIsOn().performClick()
         assertEquals(false, mobile)
-        compose.onNodeWithText("Bijwerken").performScrollTo().performClick()
+        compose.onNodeWithText("yt-dlp bijwerken").performScrollTo().performClick()
         assertEquals(1, updates)
-        compose.onNodeWithText("GPL-3.0", substring = true).performScrollTo()
-        compose.onNodeWithText("Designed by Youssef Ja").assertIsDisplayed()
+        compose.onNodeWithText("Designed by Youssef Ja").performScrollTo().assertIsDisplayed()
         save("13-instellingen-onder")
     }
 
     @Test
-    fun `videokwaliteit kiezen in een venster`() {
-        var chosen: DownloadOptions? = null
-        show(Tab.SETTINGS) { SettingsScreen(Settings(), false, false, it, SettingsActions(defaults = { chosen = it })) }
-        compose.onNodeWithText("Videokwaliteit").performClick()
-        compose.onNodeWithText("Hoogste resolutie").assertIsDisplayed()
-        save("18-instellingen-keuze") { ShadowDialog.getLatestDialog().window!!.decorView }
+    fun `standaardkeuze aanpassen`() {
+        val chosen = mutableListOf<DownloadOptions>()
+        show(Tab.SETTINGS) { SettingsScreen(Settings(), false, false, it, SettingsActions(defaults = { chosen += it })) }
         compose.onNodeWithText("720p").performClick()
-        assertEquals(DownloadOptions(videoQuality = VideoQuality.P720), chosen)
-        compose.onNodeWithText("Kleinste bestand").assertDoesNotExist()
+        compose.onNodeWithText("Audio (MP3)").performClick()
+        compose.onNodeWithText("128 kbps").performClick()
+        val expected = listOf(
+            DownloadOptions(videoQuality = VideoQuality.P720),
+            DownloadOptions(MediaFormat.MP3),
+            DownloadOptions(audioBitrate = AudioBitrate.KBPS_128),
+        )
+        assertEquals(expected, chosen)
     }
 
     @Test
@@ -449,7 +473,7 @@ class ScreensTest {
     fun `mislukte update blijft zichtbaar`() {
         show(Tab.SETTINGS) { SettingsScreen(Settings(), false, true, it, SettingsActions()) }
         compose.onNodeWithText("Bijwerken mislukt.", substring = true).performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("Opnieuw").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Opnieuw proberen").performScrollTo().assertIsDisplayed()
     }
 
     @Test
@@ -544,7 +568,7 @@ class ScreensTest {
         compose.onNodeWithText("Audio · 320 kbps").performClick()
         compose.onNodeWithText("Knippen of kwaliteit kiezen").performClick()
         link = LinkParser.parse("https://vimeo.com/1")
-        compose.onNodeWithText("FIDYO werkt alleen met links van YouTube, TikTok en Instagram.").assertIsDisplayed()
+        compose.onNodeWithText("FIDYO werkt niet met links van deze website. Gebruik een link uit een andere videoapp.").assertIsDisplayed()
         compose.onNodeWithText("Sluiten").performClick()
         assertEquals(listOf("MP4", "MP3", "meer", "dicht"), chosen)
     }

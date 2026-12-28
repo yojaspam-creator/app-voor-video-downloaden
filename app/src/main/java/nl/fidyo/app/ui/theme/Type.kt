@@ -32,18 +32,18 @@ private fun style(size: Double, weight: Int, lineHeight: Int) = TextStyle(
     lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None),
 )
 
-/** Tekststijlen uit hoofdstuk 3 van de ontwerpgids. */
+/** Tekststijlen uit de ontwerpgids. */
 object FidyoType {
     val screenTitle = style(29.0, 800, 36)
     val statusTitle = style(27.0, 800, 34)
     val emptyTitle = style(26.0, 800, 34)
     val dialogTitle = style(22.0, 800, 29)
-    val title = style(20.0, 800, 27)
+    val title = style(21.0, 800, 28)
     val section = style(19.0, 800, 26)
-    val settingsSection = style(18.0, 800, 25)
-    val button = style(16.0, 700, 24)
+    val smallSection = style(18.0, 800, 26)
+    val button = style(16.0, 800, 24)
     val input = style(16.0, 500, 24)
-    val percentage = style(16.0, 800, 24)
+    val percentage = style(21.0, 800, 28)
     val cardTitle = style(15.0, 700, 22)
     val body = style(15.0, 500, 23)
     val smallButton = style(14.0, 700, 20)

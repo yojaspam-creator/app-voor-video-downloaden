@@ -40,10 +40,11 @@ import nl.fidyo.app.core.Stage
 import nl.fidyo.app.data.DownloadEntity
 import nl.fidyo.app.data.DownloadStatus
 import nl.fidyo.app.download.ActiveDownload
+import nl.fidyo.app.ui.components.ActiveCard
+import nl.fidyo.app.ui.components.ActiveTrack
 import nl.fidyo.app.ui.components.ButtonKind
 import nl.fidyo.app.ui.components.FidyoButton
 import nl.fidyo.app.ui.components.FidyoCard
-import nl.fidyo.app.ui.components.ProgressTrack
 import nl.fidyo.app.ui.components.appear
 import nl.fidyo.app.ui.downloads.DownloadActions
 import nl.fidyo.app.ui.formatBytes
@@ -109,7 +110,6 @@ internal fun DownloadStatusView(
 
 @Composable
 private fun BusyCard(download: DownloadEntity?, active: ActiveDownload?, actions: DownloadActions) {
-    val colors = MaterialTheme.colorScheme
     val resources = LocalResources.current
     val waiting = download?.status == DownloadStatus.QUEUED && active != null && active.id != download.id
     // De nieuwe status komt net iets later binnen dan het einde van de voortgang; houd zolang de laatste stand vast.
@@ -117,20 +117,18 @@ private fun BusyCard(download: DownloadEntity?, active: ActiveDownload?, actions
     val progress = active?.takeIf { it.id == download?.id }?.progress ?: last
     SideEffect { last = progress }
     val fraction = progress?.fraction
-    FidyoCard {
+    ActiveCard {
         Column(Modifier.padding(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 4.dp)) {
             Row(Modifier.heightIn(min = 34.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     stringResource(if (waiting) R.string.section_queue else (progress?.stage ?: Stage.PREPARING).labelRes),
-                    style = FidyoType.settingsSection,
-                    color = colors.onSurface,
+                    style = FidyoType.smallSection,
                     modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
                 )
                 if (fraction != null) {
                     Text(
                         stringResource(R.string.progress_percent, (fraction * 100).roundToInt()),
                         style = FidyoType.statusTitle,
-                        color = colors.primary,
                     )
                 }
             }
@@ -138,11 +136,10 @@ private fun BusyCard(download: DownloadEntity?, active: ActiveDownload?, actions
                 Text(
                     stringResource(R.string.queue_explanation),
                     style = FidyoType.detail,
-                    color = colors.onSurfaceVariant,
                     modifier = Modifier.padding(vertical = 6.dp),
                 )
             } else {
-                ProgressTrack(fraction, Modifier.padding(top = 10.dp, bottom = 10.dp), height = 10.dp)
+                ActiveTrack(fraction, Modifier.padding(vertical = 10.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     val speed = progress?.bytesPerSecond
                     Text(
@@ -152,13 +149,11 @@ private fun BusyCard(download: DownloadEntity?, active: ActiveDownload?, actions
                             download?.let { resources.optionsText(it.options) }.orEmpty()
                         },
                         style = FidyoType.choice,
-                        color = colors.onSurfaceVariant,
                     )
                     Text(
                         progress?.etaSeconds
                             ?.let { resources.getString(R.string.progress_eta_label, formatDuration(it)) }.orEmpty(),
                         style = FidyoType.choice,
-                        color = colors.onSurfaceVariant,
                     )
                 }
             }
@@ -166,7 +161,7 @@ private fun BusyCard(download: DownloadEntity?, active: ActiveDownload?, actions
                 stringResource(R.string.cancel),
                 { download?.let(actions.cancel) },
                 Modifier.align(Alignment.CenterHorizontally).padding(top = 2.dp),
-                kind = ButtonKind.TEXT,
+                kind = ButtonKind.ON_ACTIVE,
                 enabled = download != null,
                 minHeight = 48.dp,
                 style = FidyoType.cardTitle,

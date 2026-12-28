@@ -9,6 +9,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -36,6 +37,7 @@ import nl.fidyo.app.core.LinkResult
 import nl.fidyo.app.core.MediaFormat
 import nl.fidyo.app.ui.components.ButtonKind
 import nl.fidyo.app.ui.components.FidyoButton
+import nl.fidyo.app.ui.components.Mark
 import nl.fidyo.app.ui.components.MaxContentWidth
 import nl.fidyo.app.ui.iconRes
 import nl.fidyo.app.ui.messageRes
@@ -73,12 +75,15 @@ fun ShareSheet(
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     val invalid = link as? LinkResult.Invalid
-                    Text(
-                        stringResource(if (invalid == null) R.string.share_title else R.string.loading_failed),
-                        style = FidyoType.title,
-                        color = colors.onSurface,
-                        modifier = Modifier.padding(bottom = 4.dp).semantics { heading() },
-                    )
+                    Row(Modifier.padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            stringResource(if (invalid == null) R.string.share_title else R.string.loading_failed),
+                            style = FidyoType.title,
+                            color = colors.onSurface,
+                            modifier = Modifier.weight(1f).semantics { heading() },
+                        )
+                        Mark()
+                    }
                     if (invalid != null) {
                         Text(
                             stringResource(invalid.error.messageRes),

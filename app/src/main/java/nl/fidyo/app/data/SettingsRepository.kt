@@ -75,7 +75,7 @@ class SettingsRepository(context: Context) {
         // Tot en met 0.2.0 werd 1080p en 192 kbps ook bewaard als je alleen het formaat aanpaste.
         // Met nieuwe namen begint iedereen op de beste kwaliteit.
         val VIDEO_QUALITY = stringPreferencesKey("voorkeur_videokwaliteit")
-        val AUDIO_BITRATE = stringPreferencesKey("voorkeur_audiobitrate")
+        val AUDIO_BITRATE = stringPreferencesKey("voorkeur_audiokwaliteit")
         val MOBILE_DATA = booleanPreferencesKey("mobiel_netwerk")
         val THEME = stringPreferencesKey("thema")
         val DYNAMIC_COLOR = booleanPreferencesKey("dynamische_kleuren")

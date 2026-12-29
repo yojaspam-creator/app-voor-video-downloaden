@@ -6,6 +6,7 @@ import androidx.annotation.StringRes
 import java.util.Locale
 import kotlin.math.roundToInt
 import nl.fidyo.app.R
+import nl.fidyo.app.core.AudioBitrate
 import nl.fidyo.app.core.DownloadOptions
 import nl.fidyo.app.core.DownloadProgress
 import nl.fidyo.app.core.FidyoError
@@ -95,7 +96,7 @@ fun Resources.optionsText(options: DownloadOptions): String = listOfNotNull(
 
 fun Resources.qualityText(options: DownloadOptions): String? = when (options.format) {
     MediaFormat.MP4 -> qualityText(options.videoQuality)
-    MediaFormat.MP3 -> getString(R.string.bitrate_kbps, options.audioBitrate.kbps)
+    MediaFormat.MP3 -> bitrateText(options.audioBitrate)
     MediaFormat.JPG -> null
 }
 
@@ -129,3 +130,6 @@ fun formatBytes(bytes: Long): String {
         else -> String.format(dutch, "%d kB", bytes / 1000)
     }
 }
+
+fun Resources.bitrateText(bitrate: AudioBitrate): String =
+    if (bitrate == AudioBitrate.KBPS_320) getString(R.string.quality_best) else getString(R.string.bitrate_kbps, bitrate.kbps)

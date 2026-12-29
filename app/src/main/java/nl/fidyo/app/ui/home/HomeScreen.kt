@@ -77,6 +77,7 @@ import nl.fidyo.app.core.Trim
 import nl.fidyo.app.core.VideoQuality
 import nl.fidyo.app.core.estimatedSize
 import nl.fidyo.app.download.ActiveDownload
+import nl.fidyo.app.ui.bitrateText
 import nl.fidyo.app.ui.components.ButtonKind
 import nl.fidyo.app.ui.components.ChoiceGroup
 import nl.fidyo.app.ui.components.DownloadIllustration
@@ -567,7 +568,7 @@ private fun QualityChoice(
             label = stringResource(R.string.quality),
             options = AudioBitrate.entries,
             selected = options.audioBitrate,
-            optionText = { stringResource(R.string.bitrate_kbps, it.kbps) },
+            optionText = { resources.bitrateText(it) },
             onSelect = { onOptionsChange(options.copy(audioBitrate = it)) },
         )
         MediaFormat.JPG -> Unit

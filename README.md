@@ -17,7 +17,7 @@ Alles draait op de telefoon zelf: geen server, account, advertenties of tracking
 - Vooraf een stuk kiezen tot op een tiende seconde, met beeldjes en een voorbeeld. Alleen dat stuk wordt
   opgehaald; lukt dat niet, dan haalt FIDYO de hele video op en knipt daarna.
 - Afspeellijsten en berichten met meerdere video's of foto's: aanvinken wat je wilt.
-- Titel, artiest en hoes van een MP3 aanpassen.
+- Titel, artiest en cover van een MP3 aanpassen.
 - Downloaden met één tik via het deelmenu van een andere app.
 - Drie downloads tegelijk, met wachtrij, geschiedenis en opnieuw proberen.
 - FIDYO werkt zichzelf bij vanuit de app.

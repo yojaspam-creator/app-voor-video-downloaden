@@ -60,6 +60,7 @@ import nl.fidyo.app.core.MediaFormat
 import nl.fidyo.app.core.VideoQuality
 import nl.fidyo.app.data.Settings
 import nl.fidyo.app.data.ThemeMode
+import nl.fidyo.app.ui.bitrateText
 import nl.fidyo.app.ui.components.FidyoCard
 import nl.fidyo.app.ui.components.MaxContentWidth
 import nl.fidyo.app.ui.components.PagePadding
@@ -168,7 +169,7 @@ private fun SettingSheet(
             }
         }
         Sheet.AUDIO_QUALITY -> BottomSheet(R.string.settings_audio_quality, onClose) { close ->
-            Options(AudioBitrate.entries.reversed(), defaults.audioBitrate, { audioText(it) }) {
+            Options(AudioBitrate.entries, defaults.audioBitrate, { audioText(it) }) {
                 actions.defaults(defaults.copy(audioBitrate = it))
                 close()
             }
@@ -200,7 +201,7 @@ private fun SettingSheet(
 private fun videoText(quality: VideoQuality): String = LocalResources.current.qualityText(quality)
 
 @Composable
-private fun audioText(bitrate: AudioBitrate): String = stringResource(R.string.bitrate_kbps, bitrate.kbps)
+private fun audioText(bitrate: AudioBitrate): String = LocalResources.current.bitrateText(bitrate)
 
 @Composable
 private fun RowDivider(modifier: Modifier = Modifier) =

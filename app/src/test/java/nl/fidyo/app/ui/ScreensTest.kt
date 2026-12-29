@@ -245,7 +245,7 @@ class ScreensTest {
     @Test
     fun `staande video als mp3`() {
         showHome(HomeState(link, Preview.Ready("u", Platform.TIKTOK, portrait), DownloadOptions(MediaFormat.MP3)))
-        compose.onNodeWithText("320 kbps").assertIsSelected()
+        compose.onNodeWithText("Beste").assertIsSelected()
         compose.onNodeWithText("1080p").assertDoesNotExist()
         save("06-audio")
     }
@@ -371,7 +371,7 @@ class ScreensTest {
         compose.onNodeWithText("2,5 MB/s").assertIsDisplayed()
         compose.onNodeWithText("Nog 0:12").assertIsDisplayed()
         save("08-downloads")
-        val details = compose.onNodeWithText("MP3 · 320 kbps · 24,6 MB", useUnmergedTree = true).fetchSemanticsNode()
+        val details = compose.onNodeWithText("MP3 · Beste · 24,6 MB", useUnmergedTree = true).fetchSemanticsNode()
         assertTrue("grootte past op één regel", details.size.height < 20 * 3)
         compose.onNodeWithContentDescription("Download van Boven de wolken annuleren").performClick()
         assertEquals(5L, cancelled)
@@ -522,13 +522,13 @@ class ScreensTest {
     }
 
     @Test
-    fun `titel, artiest en hoes aanpassen`() {
+    fun `titel, artiest en cover aanpassen`() {
         val chosen = mutableListOf<AudioTags?>()
         val info = landscape.copy(title = "Mila - Bergen", uploader = "Kanaal")
         show(Tab.HOME) { TagDialog(info, null, { null }, { chosen += it }, {}) }
         save("52-mp3-gegevens") { ShadowDialog.getLatestDialog().window!!.decorView }
         compose.onNodeWithText("Bergen").performTextReplacement("Hoge bergen")
-        compose.onNodeWithText("Geen hoes").performScrollTo().performClick()
+        compose.onNodeWithText("Geen cover").performScrollTo().performClick()
         compose.onNodeWithText("Bewaren").performScrollTo().performClick()
         compose.onNodeWithText("Gegevens van de video gebruiken").performScrollTo().performClick()
         assertEquals(listOf(AudioTags("Hoge bergen", "Mila", ""), null), chosen)
@@ -543,7 +543,7 @@ class ScreensTest {
             HomeActions(openPlaylist = { opened++ }),
         )
         save("53-mp3-afspeellijst")
-        compose.onNodeWithText("Titel en hoes aanpassen").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Titel en cover aanpassen").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Hele afspeellijst bekijken").performScrollTo().performClick()
         assertEquals(1, opened)
     }
@@ -725,7 +725,7 @@ class ScreensTest {
         }
         save("31-delen")
         compose.onNodeWithText("Video · Beste").performClick()
-        compose.onNodeWithText("Audio · 320 kbps").performClick()
+        compose.onNodeWithText("Audio · Beste").performClick()
         compose.onNodeWithText("Knippen of kwaliteit kiezen").performClick()
         link = LinkParser.parse("https://vimeo.com/1")
         compose.onNodeWithText("FIDYO werkt niet met links van deze website. Gebruik een link uit een andere videoapp.").assertIsDisplayed()

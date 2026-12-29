@@ -69,14 +69,14 @@
     <string name="photo">Foto</string>
 
     <!-- Gegevens van een MP3 -->
-    <string name="tags">Titel en hoes aanpassen</string>
-    <string name="tags_title">Titel, artiest en hoes</string>
+    <string name="tags">Titel en cover aanpassen</string>
+    <string name="tags_title">Titel, artiest en cover</string>
     <string name="tags_name">Titel</string>
     <string name="tags_artist">Artiest</string>
-    <string name="tags_cover">Hoes</string>
+    <string name="tags_cover">Cover</string>
     <string name="tags_cover_video">Beeld van video</string>
     <string name="tags_cover_own">Eigen afbeelding</string>
-    <string name="tags_cover_none">Geen hoes</string>
+    <string name="tags_cover_none">Geen cover</string>
     <string name="tags_cover_failed">Deze afbeelding kan niet worden geopend.</string>
     <string name="tags_apply">Bewaren</string>
     <string name="tags_reset">Gegevens van de video gebruiken</string>

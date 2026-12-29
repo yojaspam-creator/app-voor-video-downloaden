@@ -31,9 +31,9 @@ enum class VideoQuality(val maxHeight: Int?) {
 }
 
 enum class AudioBitrate(val kbps: Int) {
-    KBPS_128(128),
-    KBPS_192(192),
     KBPS_320(320),
+    KBPS_192(192),
+    KBPS_128(128),
 }
 
 data class DownloadOptions(

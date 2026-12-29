@@ -2,6 +2,7 @@ package nl.fidyo.app.update
 
 import android.content.Context
 import android.os.Build
+import android.os.SystemClock
 import android.util.Log
 import java.io.File
 import kotlinx.coroutines.CancellationException
@@ -39,6 +40,7 @@ class AppUpdater(
     private val source: AppReleaseSource = AppReleaseSource(),
     private val install: (File) -> Unit = ApkInstaller(context)::install,
     private val currentVersion: String = BuildConfig.VERSION_NAME,
+    private val now: () -> Long = SystemClock::elapsedRealtime,
 ) {
     private val _update = MutableStateFlow<AppUpdate?>(null)
     val update: StateFlow<AppUpdate?> = _update.asStateFlow()
@@ -47,6 +49,15 @@ class AppUpdater(
 
     /** Waar zodra bij het zoeken bleek dat dit de nieuwste versie is. */
     val current: StateFlow<Boolean> = _current.asStateFlow()
+
+    @Volatile
+    private var lastSuccess: Long? = null
+
+    /** Slaat een nieuwe zoekactie over als er net nog een is gelukt, zoals bij heen en weer wisselen tussen apps. */
+    suspend fun checkOnOpen() {
+        val last = lastSuccess
+        if (last == null || now() - last >= PAUSE_MS) check()
+    }
 
     suspend fun check(): CheckResult {
         if (_update.value?.busy == true) return CheckResult.AVAILABLE
@@ -58,6 +69,7 @@ class AppUpdater(
             Log.w(TAG, "Zoeken naar een nieuwe versie mislukt", e)
             return CheckResult.FAILED
         }
+        lastSuccess = now()
         if (release == null || !AppRelease.isNewer(release.version, currentVersion)) {
             _update.value = null
             _current.value = true
@@ -113,5 +125,6 @@ class AppUpdater(
 
     private companion object {
         const val TAG = "AppUpdater"
+        const val PAUSE_MS = 60_000L
     }
 }

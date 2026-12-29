@@ -2,6 +2,9 @@
 
 De tekst onder een versienummer staat ook in de app zodra die versie klaarstaat.
 
+## 0.7.3
+Nieuwe versies verschijnen nu elke keer dat je FIDYO opent. MP3 staat standaard op Beste.
+
 ## 0.7.2
 MP3 staat standaard op Beste, net als video.
 

@@ -50,6 +50,7 @@ class AppUpdaterTest {
 
     private var installed: ByteArray? = null
     private var running = false
+    private var time = 0L
 
     @After fun stop() = server.close()
 
@@ -60,7 +61,7 @@ class AppUpdaterTest {
     private fun updater() = ApplicationProvider.getApplicationContext<android.content.Context>().let { context ->
         AppUpdater(
             context, CoroutineScope(Dispatchers.IO), { null }, { running },
-            AppReleaseSource("$base/latest"), { installed = it.readBytes() }, "0.6.0",
+            AppReleaseSource("$base/latest"), { installed = it.readBytes() }, "0.6.0", { time },
         )
     }
 
@@ -106,6 +107,22 @@ class AppUpdaterTest {
         updater.start()
         assertEquals(UpdateProblem.FAILED, updater.await { it?.problem == UpdateProblem.FAILED }?.problem)
         assertNull(installed)
+    }
+
+    @Test
+    fun `zoekt opnieuw als de app later weer opengaat`() = runBlocking {
+        json = "kapot"
+        val updater = updater()
+        updater.checkOnOpen()
+        json = release("0.6.0")
+        updater.checkOnOpen()
+        assertTrue("na een mislukking direct opnieuw", updater.current.value)
+        json = release("0.7.0")
+        updater.checkOnOpen()
+        assertNull("net gezocht", updater.update.value)
+        time += 60_000
+        updater.checkOnOpen()
+        assertEquals("0.7.0", updater.update.value?.release?.version)
     }
 
     @Test

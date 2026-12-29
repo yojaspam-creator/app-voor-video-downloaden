@@ -30,7 +30,6 @@ class FidyoApp : Application() {
         container.notifications.createChannels()
         UpdateWorker.schedule(this)
         AppUpdateWorker.schedule(this)
-        container.scope.launch { container.appUpdater.check() }
         // Ook bij de allereerste start: de meegeleverde yt-dlp is ouder dan de app zelf.
         container.scope.launch { container.updater.updateIfDue() }
     }

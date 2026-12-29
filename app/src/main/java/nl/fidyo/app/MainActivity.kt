@@ -62,6 +62,8 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         lifecycleScope.launch { container.queue.resumePending() }
+        // Android houdt de app vaak op de achtergrond actief; zoek daarom bij elk openen en niet alleen bij het starten.
+        container.scope.launch { container.appUpdater.checkOnOpen() }
     }
 
     override fun onNewIntent(intent: Intent) {
